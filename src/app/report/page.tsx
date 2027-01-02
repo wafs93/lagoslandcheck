@@ -166,7 +166,7 @@ function ReportContent() {
     setTimeout(() => { try { win.focus(); win.print() } catch { /* window closed */ } }, 1500)
   }
 
-  const label = report?.locationLabel || preview?.location_label || (hasCoords ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : '')
+  const label = report?.locationLabel || preview?.location_label || 'Your land check'
   const verdict = report ? computeDisplayVerdict(report.checks, report.tier, manual || undefined) : null
   const text = verdict && report ? verdictText(verdict, report.checks) : null
   const checks = report ? applyTierVisibility(report.checks, { tier: report.tier, ...manual }) : (preview?.checks || [])
@@ -293,7 +293,7 @@ function ReportContent() {
             {report && (
               <section className="card two-col" style={{ padding: '1.25rem', marginBottom: '1rem' }}>
                 <button type="button" onClick={printPdf} style={{ padding: '13px 0', background: theme.inkGreen, border: 'none', borderRadius: 6, fontSize: 15, fontWeight: 600, color: '#fff', cursor: 'pointer', fontFamily: fontBody }}>Save as PDF</button>
-                <a href={`https://wa.me/?text=${encodeURIComponent(`LagosLandCheck report ${report.refNo}\n${label}\nResult: ${text?.title}\nhttps://lagoslandcheck.com`)}`} target="_blank" rel="noopener noreferrer"
+                <a href={`https://wa.me/?text=${encodeURIComponent(`LagosLandCheck report ${report.refNo}\n${label} (${lat.toFixed(5)}, ${lng.toFixed(5)})\nResult: ${text?.title}\nhttps://lagoslandcheck.com`)}`} target="_blank" rel="noopener noreferrer"
                   style={{ padding: '13px 0', background: '#136B3A', borderRadius: 6, fontSize: 15, fontWeight: 600, color: '#fff', textDecoration: 'none', textAlign: 'center' }}>Share result on WhatsApp</a>
               </section>
             )}

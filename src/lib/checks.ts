@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { supabaseAdmin } from './supabase'
 import { CheckResult, ReportPreview } from './types'
 import { LatLng, distanceMetres, distanceToLine, parsePoint, pointInPolygon } from './geo'
-import { nearbyFeatures } from './osm'
+import { nearbyFeatures, placeName } from './osm'
 import { seal } from './seal'
 import { pastWaterDistance } from './water-history'
 
@@ -157,8 +157,9 @@ export async function runAllChecks(lat: number, lng: number): Promise<CheckResul
   return [map, gazette, flood, manual('litigation'), manual('luc'), fraud]
 }
 
-export async function buildPreview(lat: number, lng: number, label: string, confidence: ReportPreview['confidence']): Promise<ReportPreview> {
-  const checks = await runAllChecks(lat, lng)
+/** Pass an empty `given` to title the report with the nearest place name. */
+export async function buildPreview(lat: number, lng: number, given: string, confidence: ReportPreview['confidence']): Promise<ReportPreview> {
+  const [checks, label] = await Promise.all([runAllChecks(lat, lng), given || placeName(lat, lng)])
   const automated = checks.filter(c => AUTOMATED.includes(c.id))
   return {
     lat, lng, confidence,

@@ -53,7 +53,7 @@ export async function previewFromText(input: string): Promise<Located> {
   const direct = coordsFrom(expanded)
   if (direct) {
     if (!isLagos(direct.lat, direct.lng)) return { ok: false, error: 'That location is outside Lagos. We only cover Lagos for now.' }
-    const label = /https?:|^[\d\s.,°NE-]+$/i.test(input) ? `${direct.lat.toFixed(5)}, ${direct.lng.toFixed(5)}` : input.slice(0, 120)
+    const label = /https?:|^[\d\s.,°NE-]+$/i.test(input) ? '' : input.slice(0, 120)
     return { ok: true, preview: await buildPreview(direct.lat, direct.lng, label, 'high') }
   }
   const address = await addressFrom(expanded)
@@ -62,7 +62,7 @@ export async function previewFromText(input: string): Promise<Located> {
   return { ok: true, preview: await buildPreview(hit.lat, hit.lng, hit.formatted.slice(0, 120), 'low') }
 }
 
-const CHAT = `You help people who are thinking of buying land in Lagos, Nigeria. Answer the question in plain English, in under 120 words, with no markdown.
+const CHAT = `You help people who are thinking of buying land in Lagos, Nigeria. Answer in plain English in 50 words or fewer, with no markdown and no lists longer than 3 short lines. Give only the most useful points, and stop there. Do not end with a disclaimer, because the page already shows one.
 Use the report context if it is given. "No data" in a report means LagosLandCheck holds no record there. It never means the land is safe.
 Never say a plot is safe, genuine or clear to buy. For title, court or boundary questions, say which professional or office can confirm it. If you do not know, say so. You are not a lawyer.`
 
