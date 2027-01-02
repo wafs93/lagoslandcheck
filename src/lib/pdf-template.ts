@@ -12,6 +12,7 @@
  */
 
 import { REPORT_PRICE_KOBO, ReportTier } from './payment-signature'
+import { satelliteImageUrl } from './map'
 import { theme } from './theme'
 
 export interface Check {
@@ -41,12 +42,12 @@ interface PdfArgs {
 }
 
 const STATUS_LABEL: Record<string, string> = {
-  clear: 'CLEAR', caution: 'CAUTION', critical: 'HIGH RISK', locked: 'SEALED', pending: 'PENDING',
+  clear: 'CLEAR', caution: 'CAUTION', critical: 'HIGH RISK', locked: 'NOT INCLUDED', pending: 'PENDING', not_covered: 'NO DATA',
 }
 
 // Caution and critical intentionally share stamp red; only the label differs.
 const STATUS_COLOR: Record<string, string> = {
-  clear: theme.registryGreen, caution: theme.stampRed, critical: theme.stampRed, locked: theme.inkSoft, pending: theme.lagoonBlue,
+  clear: theme.registryGreen, caution: theme.stampRed, critical: theme.stampRed, locked: theme.inkSoft, pending: theme.lagoonBlue, not_covered: theme.inkSoft,
 }
 
 function formatManualDate(value: string | null | undefined): string {
@@ -77,11 +78,11 @@ export function applyTierVisibility(checks: Check[], args: Omit<PdfArgs, 'checks
     if (args.manualStatus === 'completed') {
       const manualStatusValue = c.id === 'litigation' ? args.manualCourtStatus : args.manualLucStatus
       const finding = c.id === 'litigation'
-        ? (args.manualCourtFinding || 'No court finding provided.')
-        : (args.manualLucFinding || 'No LUC finding provided.')
+        ? (args.manualCourtFinding || 'No court finding was recorded.')
+        : (args.manualLucFinding || 'No Land Use Charge finding was recorded.')
       return {
         ...c,
-        status: manualStatusValue || 'caution',
+        status: manualStatusValue || 'not_covered',
         summary: `Manually verified by LagosLandCheck on ${formatManualDate(args.manualCompletedAt)}.`,
         details: finding,
       }
@@ -99,46 +100,49 @@ export function applyTierVisibility(checks: Check[], args: Omit<PdfArgs, 'checks
 const AUTOMATED_CHECK_IDS = ['satellite', 'gazette', 'flood', 'fraud']
 
 export type DisplayVerdictLevel = 'CLEAR' | 'CAUTION' | 'CRITICAL' | 'PARTIAL'
-export type DisplayVerdictReason = 'instant-locked' | 'verified-pending' | null
+export type DisplayVerdictReason = 'instant-locked' | 'verified-pending' | 'no-data' | null
 
 export interface DisplayVerdict {
   level: DisplayVerdictLevel
   reason: DisplayVerdictReason
 }
 
-// The single source of truth for the top-level risk verdict shown across the
-// on-screen report and the PDF. Litigation/LUC results must never surface
-// through this verdict unless they're actually visible on the report the
-// buyer paid for — an Instant Report's verdict is derived only from the 4
-// unlocked automated checks; a Verified Report's verdict only counts
-// litigation/LUC once manual review is completed (never the automated
-// fallback while manual_status is still pending).
+// The one place the verdict is decided, for the page, the PDF and the email.
+// CLEAR needs every check to have data and pass. Missing data is never a pass.
 export function computeDisplayVerdict(
   checks: Check[],
   tier: ReportTier,
   manual?: { manualStatus?: ManualStatus; manualCourtStatus?: string; manualLucStatus?: string }
 ): DisplayVerdict {
-  const automatedChecks = checks.filter(c => AUTOMATED_CHECK_IDS.includes(c.id))
-  const automatedHasCritical = automatedChecks.some(c => c.status === 'critical')
-  const automatedHasCaution = automatedChecks.some(c => c.status === 'caution')
+  const statuses = checks.filter(c => AUTOMATED_CHECK_IDS.includes(c.id)).map(c => c.status)
+  const manualDone = tier === 'verified' && manual?.manualStatus === 'completed'
+  if (manualDone) statuses.push(manual?.manualCourtStatus || 'not_covered', manual?.manualLucStatus || 'not_covered')
 
-  if (automatedHasCritical) return { level: 'CRITICAL', reason: null }
-  if (automatedHasCaution) return { level: 'CAUTION', reason: null }
-
-  if (tier === 'instant') {
-    return { level: 'PARTIAL', reason: 'instant-locked' }
-  }
-
-  if (manual?.manualStatus !== 'completed') {
-    return { level: 'PARTIAL', reason: 'verified-pending' }
-  }
-
-  const manualHasCritical = manual.manualCourtStatus === 'critical' || manual.manualLucStatus === 'critical'
-  const manualHasCaution = manual.manualCourtStatus === 'caution' || manual.manualLucStatus === 'caution'
-
-  if (manualHasCritical) return { level: 'CRITICAL', reason: null }
-  if (manualHasCaution) return { level: 'CAUTION', reason: null }
+  if (statuses.includes('critical')) return { level: 'CRITICAL', reason: null }
+  if (statuses.includes('caution')) return { level: 'CAUTION', reason: null }
+  if (tier === 'verified' && !manualDone) return { level: 'PARTIAL', reason: 'verified-pending' }
+  if (tier === 'instant') return { level: 'PARTIAL', reason: 'instant-locked' }
+  if (statuses.some(s => s !== 'clear')) return { level: 'PARTIAL', reason: 'no-data' }
   return { level: 'CLEAR', reason: null }
+}
+
+export function verdictText(v: DisplayVerdict, checks: Check[]): { title: string; sub: string } {
+  const auto = checks.filter(c => AUTOMATED_CHECK_IDS.includes(c.id))
+  const covered = auto.filter(c => c.status !== 'not_covered').length
+  const coverage = `We hold data for ${covered} of the ${auto.length} automated checks at this spot.`
+  switch (v.level) {
+    case 'CRITICAL': return { title: 'Do Not Proceed Yet', sub: 'We found a serious warning. Do not pay anything until a property lawyer has reviewed it.' }
+    case 'CAUTION': return { title: 'Proceed with Caution', sub: 'We found something that needs an answer. Do not pay anything until a property lawyer has checked it.' }
+    case 'CLEAR': return { title: 'No Warnings Found', sub: 'Every check had data and none raised a warning. You still need a Land Registry search before paying.' }
+    default: return {
+      title: 'Partial Assessment',
+      sub: v.reason === 'verified-pending'
+        ? `${coverage} None raised a warning so far. Our court and Land Use Charge checks are in progress.`
+        : v.reason === 'instant-locked'
+          ? `${coverage} None raised a warning, but this is not a full clearance. Court and Land Use Charge checks are in the Verified Report.`
+          : `${coverage} None raised a warning, but gaps remain, so this is not a full clearance.`,
+    }
+  }
 }
 
 // Shield logo SVG — Option C
@@ -153,18 +157,14 @@ export function buildPdfHtml(args: PdfArgs): string {
   const tier: ReportTier = args.tier === 'verified' ? 'verified' : 'instant'
   const checks = applyTierVisibility(args.checks, args)
   const reportCostNaira = REPORT_PRICE_KOBO[tier] / 100
-  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase()
-  const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const date = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Africa/Lagos' }).toUpperCase()
+  const time = new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Lagos' })
   const ref = refNo || `LLC-${Date.now().toString(36).toUpperCase()}`
   const latNum = typeof lat === 'number' ? lat : parseFloat(lat) || 0
   const lngNum = typeof lng === 'number' ? lng : parseFloat(lng) || 0
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || ''
+  const satelliteUrl = satelliteImageUrl(latNum, lngNum, 720, 420)
 
-  const satelliteUrl = latNum && lngNum && apiKey
-    ? `https://maps.googleapis.com/maps/api/staticmap?center=${latNum},${lngNum}&zoom=20&size=720x420&maptype=hybrid&markers=color:red%7C${latNum},${lngNum}&key=${apiKey}`
-    : ''
-
-  const displayVerdict = computeDisplayVerdict(checks, tier, {
+  const displayVerdict = computeDisplayVerdict(args.checks, tier, {
     manualStatus: args.manualStatus,
     manualCourtStatus: args.manualCourtStatus,
     manualLucStatus: args.manualLucStatus,
@@ -173,25 +173,18 @@ export function buildPdfHtml(args: PdfArgs): string {
   // Verdict is rendered as a bordered ink-stamp, not a colored banner — a single
   // color per level drives the stamp border/text, matching the on-screen report.
   const verdictMap = {
-    CLEAR: { label: 'CLEAR', stamp: 'CLEARED', sub: 'No major issues detected across the six automated checks.', color: theme.registryGreen },
-    CAUTION: { label: 'CAUTION', stamp: 'CAUTION', sub: 'Concerns detected. Do not transfer funds before legal verification is complete.', color: theme.stampRed },
-    CRITICAL: { label: 'CRITICAL', stamp: 'CRITICAL', sub: 'Critical risk flags identified. Strongly advise against this transaction without full legal review.', color: theme.stampRed },
-    PARTIAL: {
-      label: 'PARTIAL', stamp: 'PARTIAL',
-      sub: displayVerdict.reason === 'verified-pending'
-        ? '4 of 6 checks clear. Manual court and Land Use Charge review is in progress — full verdict will be available once complete.'
-        : '4 of 6 checks clear. Court litigation and Land Use Charge status require the Verified Report for a complete risk verdict.',
-      color: theme.inkSoft,
-    },
+    CLEAR: { stamp: 'NO FLAGS', color: theme.registryGreen },
+    CAUTION: { stamp: 'CAUTION', color: theme.stampRed },
+    CRITICAL: { stamp: 'CRITICAL', color: theme.stampRed },
+    PARTIAL: { stamp: 'PARTIAL', color: displayVerdict.level === 'PARTIAL' ? '#8FA39A' : theme.inkSoft },
   }
-  const v = verdictMap[displayVerdict.level]
-  const verdictTitle = displayVerdict.level === 'CLEAR' ? 'Cleared'
-    : displayVerdict.level === 'CAUTION' ? 'Proceed with Caution'
-    : displayVerdict.level === 'CRITICAL' ? 'Do Not Proceed'
-    : 'Partial Assessment'
+  const text = verdictText(displayVerdict, args.checks)
+  const v = { ...verdictMap[displayVerdict.level], sub: text.sub }
+  const verdictTitle = text.title
 
   const cautionCount = checks.filter(c => c.status === 'caution' || c.status === 'critical').length
   const clearCount = checks.filter(c => c.status === 'clear').length
+  const noDataCount = checks.filter(c => c.status === 'not_covered').length
 
   // Only show description if it's a real human-readable label, not just coordinates or a URL
   const isJustCoords = !locationLabel || locationLabel.startsWith('http') || /^\d+\.\d+/.test(locationLabel.trim())
@@ -517,7 +510,7 @@ export function buildPdfHtml(args: PdfArgs): string {
     </h1>
 
     <p class="doc-sub">
-      Six-point automated screening using satellite imagery, public registries, and AI analysis. Prepared for pre-purchase due diligence.
+      Pre-purchase screening from mapped data and the land records we hold. Every gap in our data is marked.
     </p>
 
     <!-- Large verdict block -->
@@ -525,7 +518,7 @@ export function buildPdfHtml(args: PdfArgs): string {
       <div class="verdict-stamp">
         <div class="verdict-stamp-llc">LLC</div>
         <div class="verdict-stamp-label">${v.stamp}</div>
-        <div class="verdict-stamp-verified">VERIFIED</div>
+        <div class="verdict-stamp-verified">SCREENED</div>
       </div>
       <div>
         <div class="verdict-eyebrow">RISK VERDICT</div>
@@ -537,12 +530,12 @@ export function buildPdfHtml(args: PdfArgs): string {
     <!-- Stats row -->
     <div class="stats-row">
       <div class="stat">
-        <div class="stat-n">6</div>
-        <div class="stat-label">CHECKS RUN</div>
+        <div class="stat-n">${noDataCount}</div>
+        <div class="stat-label">NO DATA</div>
       </div>
       <div class="stat">
         <div class="stat-n" style="color:${clearCount > 0 ? '#7FBE9C' : '#C7A65C'}">${clearCount}</div>
-        <div class="stat-label">CLEARED</div>
+        <div class="stat-label">PASSED</div>
       </div>
       <div class="stat">
         <div class="stat-n" style="color:${cautionCount > 0 ? '#E08A73' : '#7FBE9C'}">${cautionCount}</div>
@@ -597,8 +590,8 @@ export function buildPdfHtml(args: PdfArgs): string {
       <div class="sc-val">${latNum.toFixed(5)}°N<br>${lngNum.toFixed(5)}°E</div>
     </div>
     <div class="subject-cell">
-      <div class="sc-key">IMAGERY SOURCE</div>
-      <div class="sc-val">Google Hybrid<br>Zoom 20</div>
+      <div class="sc-key">REPORT TYPE</div>
+      <div class="sc-val">${tier === 'verified' ? 'Verified Report' : 'Instant Report'}</div>
     </div>
     <div class="subject-cell">
       <div class="sc-key">GENERATED</div>
@@ -634,16 +627,7 @@ export function buildPdfHtml(args: PdfArgs): string {
   <div class="section-tag">ANALYST SUMMARY</div>
   <div class="summary-block">
     <div class="summary-text">
-      ${displayVerdict.level === 'CLEAR'
-        ? `Our six automated checks returned no major flags for this coordinate. No gazette acquisitions, court records, fraud zone alerts, or flood-risk classifications matched. The satellite analysis is consistent with stated land use.<br><br>This pre-screening result is encouraging but does not replace a physical Land Registry search. Instruct a licensed Lagos property lawyer to conduct a formal title search before any payment.`
-        : displayVerdict.level === 'CAUTION'
-          ? `One or more automated checks have returned cautionary findings on this parcel. This may indicate proximity to a gazette acquisition corridor, a Land Use Charge gap, prior litigation in the area, or known community disputes.<br><br><strong>Do not transfer funds before consulting a licensed Lagos property lawyer.</strong> Use the findings in this report as a starting point for deeper due diligence.`
-          : displayVerdict.level === 'CRITICAL'
-            ? `This parcel has triggered critical risk flags during automated screening. Proceeding without full legal investigation could result in total loss of investment.<br><br><strong>Do not proceed without engaging a licensed Lagos property lawyer immediately.</strong>`
-            : displayVerdict.reason === 'verified-pending'
-              ? `The four automated checks in this report — satellite imagery, gazette and government acquisition, flood and drainage risk, and fraud zone alerts — returned no flags for this coordinate. Manual court litigation and Land Use Charge verification is still in progress and will be added to this report within 24-48 hours.<br><br>A complete risk verdict will be available once manual verification is complete. Instruct a licensed Lagos property lawyer to conduct a formal title search before any payment.`
-              : `The four automated checks included in this Instant Report — satellite imagery, gazette and government acquisition, flood and drainage risk, and fraud zone alerts — returned no flags for this coordinate. Court litigation search and Land Use Charge status are not included in this tier and require the Verified Report for a complete risk verdict.<br><br>This partial result is encouraging but is not a full assessment. Instruct a licensed Lagos property lawyer to conduct a formal title search before any payment.`
-      }
+      ${escapeHtml(text.sub)}<br><br><strong>"No data" is not a pass.</strong> It means we hold no record for this spot, so that question is still open. Ask a licensed Lagos property lawyer for a Land Registry search, and a registered surveyor to chart the survey plan, before you pay.
     </div>
   </div>
 
@@ -665,7 +649,7 @@ export function buildPdfHtml(args: PdfArgs): string {
     </div>
   </div>
 
-  <div class="section-tag">EVIDENCE LOG · SIX-POINT VERIFICATION MATRIX</div>
+  <div class="section-tag">EVIDENCE LOG · ALL SIX CHECKS</div>
   <div class="matrix">
     ${checks.map((c, i) => {
       const status = (c.status || 'caution').toLowerCase()
@@ -687,7 +671,7 @@ export function buildPdfHtml(args: PdfArgs): string {
   </div>
 
   <div class="matrix-foot">
-    CHECKS EXECUTED: 6 / 6 · SUPABASE POSTGIS + GPT-4O VISION · ${date} ${time} WAT
+    MAP DATA © OPENSTREETMAP CONTRIBUTORS · ${date} ${time} WAT
   </div>
 
   <div class="section-tag" style="margin-top:24px">RECOMMENDED ACTIONS</div>
@@ -713,14 +697,14 @@ export function buildPdfHtml(args: PdfArgs): string {
       <div class="auth-val">${ref}</div>
     </div>
     <div class="auth-verify">
-      <strong>VERIFY AT</strong>
-      lagoslandcheck.com/verify/${ref}
+      <strong>QUESTIONS</strong>
+      support@lagoslandcheck.com
     </div>
   </div>
 
   <div class="disclaimer">
     <div class="disc-tag">⚠ LEGAL DISCLAIMER</div>
-    <div class="disc-text">This report is a pre-screening intelligence tool generated by LagosLandCheck. It does not constitute legal advice and does not replace a physical Land Registry search by a licensed Nigerian property lawyer. All findings are based on publicly available databases and satellite imagery at the time of generation. LagosLandCheck accepts no liability for decisions made solely on the basis of this report. Always engage a qualified Nigerian property solicitor before completing any land transaction.</div>
+    <div class="disc-text">This report is a pre-screening intelligence tool generated by LagosLandCheck. It does not constitute legal advice and does not replace a physical Land Registry search by a licensed Nigerian property lawyer. All findings are based on mapped data and the land records we held at the time of generation, which do not cover all of Lagos. LagosLandCheck accepts no liability for decisions made solely on the basis of this report. Always engage a qualified Nigerian property solicitor before completing any land transaction.</div>
   </div>
 
   <div class="doc-foot">

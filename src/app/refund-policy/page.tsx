@@ -9,7 +9,7 @@ const SECTIONS = [
     title: 'Eligibility for refunds',
     body: `LagosLandCheck offers refunds in the following specific circumstances:
 
-(a) Our automated verification system fails to return real data. If all six checks return "temporarily unavailable" or equivalent system error messages, you are entitled to a full refund.
+(a) Our automated verification system fails to return real data. If none of the automated checks in your report returned a result, you are entitled to a full refund.
 
 (b) Duplicate charges. If you have been charged twice for the same Paystack reference within a 24-hour period, the duplicate charge will be refunded.
 
@@ -22,7 +22,7 @@ const SECTIONS = [
     title: 'What is NOT eligible for a refund',
     body: `Refunds will not be issued in the following circumstances:
 
-(a) Disagreement with check results. Our reports reflect the data available in public registries and satellite imagery. We do not refund based on user disagreement with factual findings.
+(a) Disagreement with check results. Our reports reflect the data available in our records and map data. We do not refund based on user disagreement with factual findings.
 
 (b) "CAUTION" results on Land Use Charge. Most Lagos plots do not have LUC records in our database. A CAUTION result is the correct, honest output — it prompts you to verify directly with the LUC office. This is the report doing its job, not a defect.
 
@@ -64,9 +64,10 @@ You will receive an email confirmation when the refund is submitted. If after 10
   {
     n: '05',
     title: 'Pricing & charges',
-    body: `Our standard verification report costs ₦2,500 NGN. This price includes:
+    body: `An Instant Report costs ₦5,000 NGN. A Verified Report costs ₦50,000 NGN. These prices include:
 
-• All six automated checks (satellite, gazette, flood, litigation, LUC, fraud zone)
+• The four automated checks (buildings and water, acquisition, flood, fraud zone)
+• In the Verified Report, court litigation and Land Use Charge checks done by hand
 • Full PDF report download (re-downloadable indefinitely)
 • Email delivery of the report with permanent re-download link
 • Email support for questions about the report
@@ -87,14 +88,14 @@ We have never lost a chargeback dispute because every report is delivered with t
   {
     n: '07',
     title: 'Liability limitation',
-    body: `LagosLandCheck provides pre-screening intelligence based on publicly available databases and satellite analysis. We do not guarantee the accuracy or completeness of underlying public data sources (Lagos State Gazette, LASIMRA, court cause lists, etc.).
+    body: `LagosLandCheck provides pre-screening intelligence based on the records we hold and map data, which do not cover all of Lagos. We do not guarantee the accuracy or completeness of underlying public data sources (Lagos State Gazette, LASIMRA, court cause lists, etc.).
 
 Our reports explicitly state that they do not constitute legal advice and do not replace a physical Land Registry title search by a licensed Nigerian property lawyer.
 
 By using LagosLandCheck, you acknowledge that:
 • You will not rely solely on our reports for purchase decisions
 • You will engage a qualified property lawyer before completing any land transaction
-• Our maximum liability for any single transaction is the amount paid for that report (₦2,500)
+• Our maximum liability for any single transaction is the amount paid for that report
 • We are not liable for losses arising from your decision to purchase land based on our reports`,
   },
 ]
@@ -214,7 +215,7 @@ export default function RefundPolicyPage() {
           marginBottom: 24,
         }}>
           <p style={{ fontSize: 14, color: '#374151', lineHeight: 1.75, marginBottom: 14 }}>
-            LagosLandCheck is committed to fair dealing. We understand that paying for a verification report — even at ₦2,500 — represents trust placed in our service, and that trust deserves a clear, fair refund policy.
+            LagosLandCheck is committed to fair dealing. We understand that paying for a verification report — at any price — represents trust placed in our service, and that trust deserves a clear, fair refund policy.
           </p>
           <p style={{ fontSize: 14, color: '#374151', lineHeight: 1.75 }}>
             This policy explains <strong>when refunds are available, when they are not, and how to request one</strong>. For any question not covered here, email <a href="mailto:support@lagoslandcheck.com" style={{ color: '#07382C', fontWeight: 600 }}>support@lagoslandcheck.com</a> and we will respond within 24 hours.

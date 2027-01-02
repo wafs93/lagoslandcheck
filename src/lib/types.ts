@@ -1,5 +1,5 @@
-export type CheckStatus = 'clear' | 'caution' | 'critical' | 'error' | 'queued' | 'running'
-export type OverallVerdict = 'CLEAR' | 'CAUTION' | 'CRITICAL'
+// 'not_covered' means we hold no data for this spot. It is never a pass.
+export type CheckStatus = 'clear' | 'caution' | 'critical' | 'not_covered' | 'locked' | 'pending'
 
 export interface CheckResult {
   id: string
@@ -9,20 +9,17 @@ export interface CheckResult {
   details: string
 }
 
-export interface VerifyRequest {
+// What an unpaid visitor may see: which checks have data and how many raised a
+// concern, never the findings. `sealed` holds the encrypted findings.
+export interface ReportPreview {
   lat: number
   lng: number
-  photoUrl?: string
-}
-
-export interface VerifyResponse {
-  overall: OverallVerdict
-  checks: CheckResult[]
+  location_label: string
+  confidence: 'high' | 'medium' | 'low'
   reportId: string
   generatedAt: string
-  coordinate: {
-    lat: number
-    lng: number
-    label?: string
-  }
+  concerns: number
+  covered: number
+  checks: CheckResult[]
+  sealed: string
 }

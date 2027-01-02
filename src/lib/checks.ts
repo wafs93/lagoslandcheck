@@ -1,343 +1,173 @@
 /**
- * Pure verification functions. No HTTP layer. Callable directly from any
- * server context (route handlers, server actions, etc).
+ * The automated land checks. Server only.
  *
- * This file replaces the in-route logic that used self-fetch over HTTP,
- * which was unreliable on Vercel due to cold-start timeouts.
+ * Rule for every check: finding nothing is not a pass. When we hold no record
+ * for a spot the status is 'not_covered', because telling a buyer "clear" on
+ * the strength of missing data could cost them the land.
  */
-
-import OpenAI from 'openai'
+import { randomUUID } from 'node:crypto'
 import { supabaseAdmin } from './supabase'
-import { CheckResult } from './types'
+import { CheckResult, ReportPreview } from './types'
+import { LatLng, distanceMetres, distanceToLine, parsePoint, pointInPolygon } from './geo'
+import { nearbyFeatures } from './osm'
+import { seal } from './seal'
+import { pastWaterDistance } from './water-history'
 
-// Helper: format a structured error log so failures are visible in Vercel logs
-function logErr(check: string, err: unknown) {
-  const msg = err instanceof Error ? err.message : String(err)
-  const stack = err instanceof Error ? err.stack : undefined
-  console.error(`[CHECK_FAIL] ${check} :: ${msg}`, stack ? `\n${stack}` : '')
+export const CHECK_NAMES: Record<string, string> = {
+  satellite: 'Buildings, water & road access',
+  gazette: 'Gazette & govt acquisition',
+  flood: 'Flood & drainage risk',
+  litigation: 'Court litigation search',
+  luc: 'Land Use Charge status',
+  fraud: 'Fraud zone & Omo Onile alert',
+}
+export const AUTOMATED = ['satellite', 'gazette', 'flood', 'fraud']
+
+function result(id: string, status: CheckResult['status'], summary: string, details: string): CheckResult {
+  return { id, name: CHECK_NAMES[id], status, summary, details }
 }
 
-// ─── CHECK 1: Satellite imagery via GPT-4o Vision ────────────────────────────
-export async function checkSatellite(lat: number, lng: number): Promise<CheckResult & { land_type?: string }> {
+function unavailable(id: string, err: unknown, whatToDo: string): CheckResult {
+  console.error(`[CHECK_FAIL] ${id} ::`, err instanceof Error ? err.message : err)
+  return result(id, 'not_covered', 'This check could not run just now.', `No result was returned, so treat this as unchecked. ${whatToDo}`)
+}
+
+// The id stays 'satellite' so reports saved before the map change still open.
+async function checkMap(lat: number, lng: number): Promise<CheckResult> {
   try {
-    if (!process.env.OPENAI_API_KEY) throw new Error('OPENAI_API_KEY not set')
-    if (!process.env.GOOGLE_MAPS_API_KEY) throw new Error('GOOGLE_MAPS_API_KEY not set')
+    const here = { lat, lng }
+    const ways = await nearbyFeatures(lat, lng)
+    const buildings = ways.filter(w => w.tags.building)
+    const roads = ways.filter(w => w.tags.highway)
+    const water = ways.filter(w => w.tags.waterway || w.tags.natural)
+    const on = buildings.find(b => pointInPolygon(here, b.points))
+    const waterDist = Math.min(Infinity, ...water.map(w => pointInPolygon(here, w.points) && w.tags.natural !== 'coastline' ? 0 : distanceToLine(here, w.points)))
+    const roadDist = Math.min(Infinity, ...roads.map(r => distanceToLine(here, r.points)))
 
-    const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+    const road = Number.isFinite(roadDist)
+      ? `The nearest mapped road is about ${Math.round(roadDist)}m away.`
+      : 'No road is mapped within 100m, so confirm access on site.'
+    const limits = 'Source: OpenStreetMap. Map data can lag behind what is on the ground, so confirm with a site visit or recent photos.'
 
-    const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${lat},${lng}&zoom=20&size=640x640&maptype=hybrid&key=${process.env.GOOGLE_MAPS_API_KEY}`
-
-    const imgRes = await fetch(mapUrl, { signal: AbortSignal.timeout(8000) })
-    if (!imgRes.ok) throw new Error(`Maps Static API ${imgRes.status}`)
-
-    const contentType = imgRes.headers.get('content-type') || 'image/png'
-    if (!contentType.includes('image')) {
-      throw new Error('Maps API returned non-image — check billing/key')
+    if (on || waterDist <= 30) {
+      const found = [
+        on ? 'A building is already mapped on this exact point' : '',
+        waterDist <= 30 ? (waterDist === 0 ? 'The point sits inside mapped water or wetland' : `Water or a drainage channel is mapped about ${Math.round(waterDist)}m away`) : '',
+      ].filter(Boolean).join('. ')
+      return result('satellite', 'caution', `${found}.`,
+        `${on ? 'If the seller described this as empty land, ask for an explanation before going further. ' : ''}${waterDist <= 30 ? 'Ask a surveyor about drainage setbacks. ' : ''}${road} ${limits}`)
     }
-
-    const imgBuffer = await imgRes.arrayBuffer()
-    const base64 = Buffer.from(imgBuffer).toString('base64')
-    const dataUrl = `data:${contentType};base64,${base64}`
-
-    const response = await openai.chat.completions.create({
-      model: 'gpt-4o',
-      max_tokens: 600,
-      messages: [{
-        role: 'user',
-        content: [
-          { type: 'image_url', image_url: { url: dataUrl } },
-          {
-            type: 'text',
-            text: `Analyse this satellite image of a location in Lagos, Nigeria at coordinates ${lat}, ${lng}.
-
-Answer precisely:
-1. Is this VACANT/EMPTY land OR is there a BUILDING/STRUCTURE already on it?
-2. If building exists: what type? (bungalow, 2-storey house, commercial building, uncompleted structure, compound with fence)
-3. Any water body, swamp or drainage channel visible within 100m?
-4. What is the land cover? (rooftop, sandy soil, vegetation, concrete/paved)
-5. Is there visible road access to this location?
-
-This is critical for land fraud prevention in Nigeria — be very precise about buildings.
-
-Respond ONLY with valid JSON no markdown:
-{"status":"clear|caution|critical","land_type":"vacant_land|has_building|unclear","structure_description":"describe building or null","summary":"One sentence starting with what this location IS","details":"2-3 sentences covering all findings"}`
-          }
-        ]
-      }]
-    })
-
-    const text = response.choices[0].message.content || ''
-    const clean = text.replace(/```json|```/g, '').trim()
-    const jsonMatch = clean.match(/\{[\s\S]*\}/)
-    if (!jsonMatch) throw new Error('No JSON in GPT-4o response')
-
-    const parsed = JSON.parse(jsonMatch[0])
-    let summary = parsed.summary || ''
-    if (parsed.land_type === 'has_building') {
-      summary = `Building detected — ${parsed.structure_description || 'existing structure visible on this parcel'}. This is NOT vacant land.`
-    } else if (parsed.land_type === 'vacant_land') {
-      summary = `Vacant land confirmed. ${parsed.summary}`
+    if (buildings.length === 0) {
+      return result('satellite', 'not_covered', 'Buildings in this area are not mapped yet.',
+        `We cannot tell from map data whether this land is empty. ${road} ${limits}`)
     }
-
-    return {
-      id: 'satellite',
-      name: 'Satellite imagery',
-      status: parsed.status,
-      summary,
-      details: parsed.details,
-      land_type: parsed.land_type,
-    }
+    return result('satellite', 'clear', 'No building or water is mapped on this point.',
+      `The surrounding area is mapped (${buildings.length} building${buildings.length === 1 ? '' : 's'} within 200m) and none covers this point. ${Number.isFinite(waterDist) ? `The nearest mapped water is about ${Math.round(waterDist)}m away. ` : ''}${road} ${limits}`)
   } catch (err) {
-    logErr('satellite', err)
-    return {
-      id: 'satellite',
-      name: 'Satellite imagery',
-      status: 'caution',
-      summary: 'Satellite analysis unavailable.',
-      details: `Could not retrieve or analyse satellite imagery. Verify land type physically before payment. (${err instanceof Error ? err.message : 'unknown'})`,
-    }
+    return unavailable('satellite', err, 'Confirm on site that the land is empty and has road access.')
   }
 }
 
-// ─── CHECK 2: Gazette & government acquisition ───────────────────────────────
-export async function checkGazette(lat: number, lng: number): Promise<CheckResult> {
+interface GazetteRow { gazette_ref: string; gazette_year: number; purpose: string; radius_metres: number | null; geom: unknown }
+
+async function checkGazette(lat: number, lng: number): Promise<CheckResult> {
+  const next = "Ask a surveyor to chart the survey plan at the Surveyor General's office in Alausa before any payment."
   try {
-    const db = supabaseAdmin()
-    const { data, error } = await db.rpc('check_gazette_acquisition', {
-      p_lat: lat, p_lng: lng, p_radius_metres: 500,
-    })
-    if (error) throw error
-    if (!data || data.length === 0) {
-      return {
-        id: 'gazette',
-        name: 'Gazette & govt acquisition',
-        status: 'clear',
-        summary: 'No government acquisition found within 500m.',
-        details: 'No Lagos State Gazette records match this coordinate within a 500m radius. This does not eliminate the possibility of ungazetted acquisitions — confirm with a lawyer.',
-      }
+    const { data, error } = await supabaseAdmin()
+      .from('gazette_acquisitions')
+      .select('gazette_ref, gazette_year, purpose, radius_metres, geom')
+      .not('geom', 'is', null)
+      .limit(1000)
+    if (error) throw new Error(error.message)
+    const rows = ((data || []) as GazetteRow[]).map(r => ({ ...r, at: parsePoint(r.geom) }))
+    if (rows.some(r => !r.at)) throw new Error('Unreadable geometry in gazette_acquisitions')
+    // Each record covers its own radius, and big acquisitions reach well past 500m.
+    const hit = rows
+      .map(r => ({ r, d: distanceMetres({ lat, lng }, r.at as LatLng), radius: Math.max(r.radius_metres || 0, 500) }))
+      .filter(x => x.d <= x.radius)
+      .sort((a, b) => a.d - b.d)[0]
+    if (!hit) {
+      return result('gazette', 'not_covered', 'We hold no acquisition record for this spot.',
+        `Our gazette records cover only selected major acquisitions, so this does not mean the land is free from acquisition. ${next}`)
     }
-    const nearest = data[0]
-    const isCritical = nearest.distance_metres < 100
-    return {
-      id: 'gazette',
-      name: 'Gazette & govt acquisition',
-      status: isCritical ? 'critical' : 'caution',
-      summary: `Gazette acquisition detected ${Math.round(nearest.distance_metres)}m from this coordinate.`,
-      details: `Lagos State Gazette ${nearest.gazette_ref} (${nearest.gazette_year}) records an acquisition in this area for: ${nearest.purpose}. The recorded boundary falls ${Math.round(nearest.distance_metres)}m from your coordinate. Verify exact survey plan against gazette description before any payment.`,
-    }
+    return result('gazette', hit.d < 100 ? 'critical' : 'caution',
+      `This spot falls inside the area we hold for: ${hit.r.purpose}.`,
+      `The reference on file is ${hit.r.gazette_ref} (${hit.r.gazette_year}), centred about ${Math.round(hit.d)}m away with an approximate reach of ${hit.radius}m. The boundary is approximate, so confirm both the reference and the boundary. ${next}`)
   } catch (err) {
-    logErr('gazette', err)
-    return {
-      id: 'gazette',
-      name: 'Gazette & govt acquisition',
-      status: 'caution',
-      summary: 'Gazette database temporarily unavailable.',
-      details: `Could not query the gazette database (${err instanceof Error ? err.message : 'unknown'}). This check must be completed manually with a lawyer.`,
-    }
+    return unavailable('gazette', err, next)
   }
 }
 
-// ─── CHECK 3: Flood & drainage risk ──────────────────────────────────────────
-export async function checkFlood(lat: number, lng: number): Promise<CheckResult> {
-  try {
-    const db = supabaseAdmin()
-    const { data, error } = await db.rpc('check_flood_risk', { p_lat: lat, p_lng: lng })
-    if (error) throw error
-    if (!data || data.length === 0) {
-      return {
-        id: 'flood',
-        name: 'Flood & drainage risk',
-        status: 'clear',
-        summary: 'No flood risk zone detected.',
-        details: 'Coordinate does not fall within a mapped flood risk polygon. Standard precautions apply during peak rainy season (June-October).',
-      }
-    }
-    const zone = data[0]
-    const statusMap: Record<string, 'clear' | 'caution' | 'critical'> = {
-      low: 'clear', moderate: 'caution', high: 'critical', unbuildable: 'critical',
-    }
-    return {
-      id: 'flood',
-      name: 'Flood & drainage risk',
-      status: statusMap[zone.risk_level] || 'caution',
-      summary: `${zone.risk_level.charAt(0).toUpperCase() + zone.risk_level.slice(1)} flood risk zone.`,
-      details: zone.risk_level === 'unbuildable'
-        ? 'This coordinate falls within an area classified as unbuildable due to flood risk. Building here may violate Lagos State planning regulations.'
-        : `NIMET flood assessment classifies this area as ${zone.risk_level} risk. ${zone.drainage_note || 'Confirm drainage conditions with LASIMRA before purchasing.'}`,
-    }
-  } catch (err) {
-    logErr('flood', err)
-    return {
-      id: 'flood',
-      name: 'Flood & drainage risk',
-      status: 'caution',
-      summary: 'Flood risk data temporarily unavailable.',
-      details: `Could not query flood risk database (${err instanceof Error ? err.message : 'unknown'}). Verify manually with LASIMRA or NIMET flood maps.`,
-    }
-  }
-}
-
-// ─── CHECK 4: Court litigation ────────────────────────────────────────────────
-export async function checkLitigation(lat: number, lng: number): Promise<CheckResult> {
-  try {
-    const db = supabaseAdmin()
-    const { data, error } = await db.rpc('check_litigation', {
-      p_lat: lat, p_lng: lng, p_radius_metres: 300,
-    })
-    if (error) throw error
-    if (!data || data.length === 0) {
-      return {
-        id: 'litigation',
-        name: 'Court litigation search',
-        status: 'clear',
-        summary: 'No active cases found in published cause lists.',
-        details: 'No cases matching this location were found in Lagos State Judiciary published cause lists. Note: this is not a complete court search. Instruct a lawyer to search at Lagos High Court registries.',
-      }
-    }
-    return {
-      id: 'litigation',
-      name: 'Court litigation search',
-      status: 'caution',
-      summary: `${data.length} potential case match(es) found.`,
-      details: `${data.length} case(s) found in Lagos State Judiciary records that may relate to this area: ${data[0].case_title}. This requires a full court search by a qualified solicitor.`,
-    }
-  } catch (err) {
-    logErr('litigation', err)
-    return {
-      id: 'litigation',
-      name: 'Court litigation search',
-      status: 'caution',
-      summary: 'Court records search unavailable.',
-      details: `Could not query court records database (${err instanceof Error ? err.message : 'unknown'}). A lawyer must conduct a full court search.`,
-    }
-  }
-}
-
-// ─── CHECK 5: Land Use Charge ─────────────────────────────────────────────────
-export async function checkLUC(lat: number, lng: number): Promise<CheckResult> {
-  try {
-    const db = supabaseAdmin()
-    const { data, error } = await db.rpc('check_luc_status', { p_lat: lat, p_lng: lng })
-    if (error) throw error
-    if (!data || data.length === 0) {
-      return {
-        id: 'luc',
-        name: 'Land Use Charge status',
-        status: 'caution',
-        summary: 'No LUC record found for this property.',
-        details: 'No Land Use Charge record found for this property. Any land without an LUC record since 2018 is an amber flag. Request LUC clearance from the seller before exchanging contracts.',
-      }
-    }
-    const record = data[0]
-    const currentYear = new Date().getFullYear()
-    const gap = currentYear - record.last_payment_year
-    if (gap <= 1) {
-      return {
-        id: 'luc',
-        name: 'Land Use Charge status',
-        status: 'clear',
-        summary: `LUC current. Last payment: ${record.last_payment_year}.`,
-        details: `Land Use Charge records show consistent payment. Last confirmed payment year: ${record.last_payment_year}.`,
-      }
-    }
-    return {
-      id: 'luc',
-      name: 'Land Use Charge status',
-      status: 'caution',
-      summary: `LUC payment gap detected: ${gap} years outstanding.`,
-      details: `LUC records found but last payment was ${record.last_payment_year} — a ${gap}-year gap. Outstanding LUC is a charge on the land and must be settled before title can transfer cleanly.`,
-    }
-  } catch (err) {
-    logErr('luc', err)
-    return {
-      id: 'luc',
-      name: 'Land Use Charge status',
-      status: 'caution',
-      summary: 'LUC portal temporarily unavailable.',
-      details: `Could not retrieve Land Use Charge records (${err instanceof Error ? err.message : 'unknown'}). Verify directly at landusecharge.lagosstate.gov.ng`,
-    }
-  }
-}
-
-// ─── CHECK 6: Fraud zone & Omo Onile ─────────────────────────────────────────
-export async function checkFraud(lat: number, lng: number): Promise<CheckResult> {
-  try {
-    const db = supabaseAdmin()
-    const { data, error } = await db.rpc('check_fraud_zones', {
-      p_lat: lat, p_lng: lng, p_radius_metres: 500,
-    })
-    if (error) throw error
-    if (!data || data.length === 0) {
-      return {
-        id: 'fraud',
-        name: 'Fraud zone & Omo Onile alert',
-        status: 'clear',
-        summary: 'No fraud zone flags within 500m.',
-        details: 'No active fraud zone flags or known Omo Onile dispute areas within 500m. Continue with standard due diligence.',
-      }
-    }
-    const flag = data[0]
-    const isCritical = flag.severity === 'high'
-    return {
-      id: 'fraud',
-      name: 'Fraud zone & Omo Onile alert',
-      status: isCritical ? 'critical' : 'caution',
-      summary: `${flag.flag_type === 'omo_onile' ? 'Known Omo Onile area' : 'Active fraud zone'} within ${Math.round(flag.distance_metres)}m.`,
-      details: `${flag.description} Exercise extreme caution. Engage a lawyer with specific experience in Lagos land disputes before any engagement with sellers.`,
-    }
-  } catch (err) {
-    logErr('fraud', err)
-    return {
-      id: 'fraud',
-      name: 'Fraud zone & Omo Onile alert',
-      status: 'caution',
-      summary: 'Fraud zone database temporarily unavailable.',
-      details: `Could not query fraud zone database (${err instanceof Error ? err.message : 'unknown'}). Verify with local estate agents familiar with the area.`,
-    }
-  }
-}
-
-// ─── ORCHESTRATOR ────────────────────────────────────────────────────────────
-export interface RunChecksResult {
-  overall: 'CLEAR' | 'CAUTION' | 'CRITICAL'
-  checks: CheckResult[]
-  reportId: string
-  generatedAt: string
-  coordinate: { lat: number; lng: number }
-}
-
-export async function runAllChecks(lat: number, lng: number): Promise<RunChecksResult> {
-  const results = await Promise.allSettled([
-    checkSatellite(lat, lng),
-    checkGazette(lat, lng),
-    checkFlood(lat, lng),
-    checkLitigation(lat, lng),
-    checkLUC(lat, lng),
-    checkFraud(lat, lng),
+async function checkFlood(lat: number, lng: number): Promise<CheckResult> {
+  const next = 'Visit after heavy rain if you can, and ask neighbours how the area drains between June and October.'
+  const source = 'Water history source: EC JRC/Google, 1984 to 2024. These satellites can miss short floods and flooded streets.'
+  const [zoneRes, pastRes] = await Promise.allSettled([
+    supabaseAdmin().rpc('check_flood_risk', { p_lat: lat, p_lng: lng }).then(({ data, error }) => {
+      if (error) throw new Error(error.message)
+      return data?.[0] as { risk_level: string; drainage_note: string | null } | undefined
+    }),
+    pastWaterDistance(lat, lng),
   ])
+  for (const r of [zoneRes, pastRes]) if (r.status === 'rejected') console.error('[CHECK_FAIL] flood ::', r.reason)
+  const zone = zoneRes.status === 'fulfilled' ? zoneRes.value : undefined
+  const past = pastRes.status === 'fulfilled' ? pastRes.value : undefined // undefined: not checked, null: none seen
 
-  const checkIds = ['satellite', 'gazette', 'flood', 'litigation', 'luc', 'fraud']
-  const checkNames = ['Satellite imagery', 'Gazette & govt acquisition', 'Flood & drainage risk', 'Court litigation search', 'Land Use Charge status', 'Fraud zone & Omo Onile alert']
+  const history = past === undefined ? ''
+    : past === null ? 'Satellites have not recorded open water on or beside this spot since 1984.'
+    : past === 0 ? 'Satellites have recorded open water on this spot at some point since 1984. It may have been a flood, a swamp, or land that was later filled.'
+    : `Satellites have recorded open water about ${Math.round(past)}m away at some point since 1984.`
+  const wet = typeof past === 'number'
 
-  const checks: CheckResult[] = results.map((r, i) =>
-    r.status === 'fulfilled' ? r.value : {
-      id: checkIds[i],
-      name: checkNames[i],
-      status: 'caution' as const,
-      summary: 'Check failed unexpectedly.',
-      details: r.status === 'rejected' ? `Error: ${String(r.reason)}` : 'Unknown error.',
+  if (!zone && !wet) {
+    if (zoneRes.status === 'rejected' && pastRes.status === 'rejected') return unavailable('flood', pastRes.reason, next)
+    return result('flood', 'not_covered', past === null ? 'No past water seen from space, but we hold no flood zone record here.' : 'We hold no flood record for this spot.',
+      `${history} This does not mean the land stays dry. ${next} ${past === null ? source : ''}`.trim())
+  }
+  const level = zone?.risk_level
+  const status = level === 'high' || level === 'unbuildable' ? 'critical' : wet || level !== 'low' ? 'caution' : 'clear'
+  return result('flood', status,
+    zone ? `This spot is in ${level === 'unbuildable' ? 'an area marked unbuildable for flooding' : `a ${level} flood risk zone`}.` : past === 0 ? 'Water has covered this spot before.' : 'Water has been recorded right beside this spot.',
+    `${history} ${zone ? `${zone.drainage_note || ''} The zone boundary is simplified and approximate.` : ''} ${next} ${history ? source : ''}`.replace(/\s+/g, ' ').trim())
+}
+
+async function checkFraud(lat: number, lng: number): Promise<CheckResult> {
+  const next = 'Ask neighbours and a local lawyer about family claims and community levies.'
+  try {
+    const { data, error } = await supabaseAdmin().rpc('check_fraud_zones', { p_lat: lat, p_lng: lng, p_radius_metres: 500 })
+    if (error) throw new Error(error.message)
+    const flag = data?.[0]
+    if (!flag) {
+      return result('fraud', 'not_covered', 'We hold no dispute or fraud alert for this spot.',
+        `Our alerts cover only some known hotspots, so this does not mean the area is free of disputes. ${next}`)
     }
-  )
+    return result('fraud', flag.severity === 'high' ? 'critical' : 'caution',
+      `${flag.flag_type === 'omo_onile' ? 'Known Omo Onile area' : flag.flag_type === 'disputed' ? 'Known boundary disputes' : 'Fraud alert'} recorded within about ${Math.max(50, Math.round(flag.distance_metres / 50) * 50)}m.`,
+      `${flag.description || ''} ${next}`.trim())
+  } catch (err) {
+    return unavailable('fraud', err, next)
+  }
+}
 
-  const hasCritical = checks.some(c => c.status === 'critical')
-  const hasCaution = checks.some(c => c.status === 'caution')
-  const overall = hasCritical ? 'CRITICAL' : hasCaution ? 'CAUTION' : 'CLEAR'
+/** Runs the four automated checks. Court and Land Use Charge are manual, for the Verified Report. */
+export async function runAllChecks(lat: number, lng: number): Promise<CheckResult[]> {
+  const [map, gazette, flood, fraud] = await Promise.all([
+    checkMap(lat, lng), checkGazette(lat, lng), checkFlood(lat, lng), checkFraud(lat, lng),
+  ])
+  const manual = (id: string) => result(id, 'locked', 'Checked by hand in the Verified Report.', '')
+  return [map, gazette, flood, manual('litigation'), manual('luc'), fraud]
+}
 
+export async function buildPreview(lat: number, lng: number, label: string, confidence: ReportPreview['confidence']): Promise<ReportPreview> {
+  const checks = await runAllChecks(lat, lng)
+  const automated = checks.filter(c => AUTOMATED.includes(c.id))
   return {
-    overall,
-    checks,
-    reportId: `LLC-${Date.now().toString(36).toUpperCase()}`,
+    lat, lng, confidence,
+    location_label: label,
+    reportId: `LLC-${randomUUID().slice(0, 8).toUpperCase()}`,
     generatedAt: new Date().toISOString(),
-    coordinate: { lat, lng },
+    concerns: automated.filter(c => c.status === 'caution' || c.status === 'critical').length,
+    covered: automated.filter(c => c.status !== 'not_covered').length,
+    checks: checks.map(c => c.status === 'not_covered' ? c : { ...c, status: 'locked', summary: '', details: '' }),
+    sealed: seal({ lat, lng, label, checks }),
   }
 }

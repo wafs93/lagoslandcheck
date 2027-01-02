@@ -3,7 +3,7 @@ import './globals.css'
 
 export const metadata: Metadata = {
   title: 'LagosLandCheck — Verify Lagos Land Before You Buy',
-  description: 'AI-powered pre-screening tool for Lagos land verification. Check gazette acquisitions, flood risk, fraud zones, litigation, LUC status and satellite imagery in under 2 minutes.',
+  description: 'Check a Lagos plot against the land records we hold, and let AI compare the survey plan, C of O and deed before you pay.',
   keywords: 'Lagos land verification, property check Nigeria, gazette acquisition, land fraud Lagos, diaspora property Nigeria',
   openGraph: {
     title: 'LagosLandCheck',

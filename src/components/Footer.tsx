@@ -11,7 +11,8 @@ import React from 'react'
 
 const FOOTER_LINKS = [
   { href: '/', label: 'Home' },
-  { href: '/agent', label: 'Verify Land' },
+  { href: '/agent', label: 'Check land' },
+  { href: '/documents', label: 'Check documents' },
   { href: '/contact', label: 'Contact' },
   { href: '/refund-policy', label: 'Refund Policy' },
 ]
@@ -31,7 +32,7 @@ export default function Footer() {
               </div>
             </div>
             <p style={brandDescStyle}>
-              Pre-screening intelligence for Lagos land buyers. Six automated checks · Real-time satellite analysis · Lawyer-ready dossier.
+              Pre-screening for Lagos land buyers. Record checks, document checks, and a report for your lawyer.
             </p>
           </div>
 
@@ -60,7 +61,7 @@ export default function Footer() {
           <div>
             <div style={sectionLabelStyle}>METHODOLOGY</div>
             <div style={methodologyStyle}>
-              Lagos State Gazette · LASIMRA flood maps · State Judiciary cause lists · LASEPA fraud zone records · GPT-4o satellite analysis
+              Map data © OpenStreetMap contributors. Our land records cover selected parts of Lagos.
             </div>
           </div>
         </div>

@@ -76,12 +76,12 @@ const Logo = ({ variant = 'dark' }: { variant?: 'dark' | 'light' }) => {
 const VerificationMockup = () => {
   const [step, setStep] = useState(0)
   const checks = [
-    { id: 'sat', label: 'Satellite imagery', status: 'clear', icon: <IconSatellite size={13} color="#3E8A63" /> },
-    { id: 'gaz', label: 'Gazette acquisition', status: 'clear', icon: <IconScroll size={13} color="#3E8A63" /> },
-    { id: 'fld', label: 'Flood & drainage', status: 'caution', icon: <IconWater size={13} color="#C25B45" /> },
-    { id: 'lit', label: 'Court litigation', status: 'clear', icon: <IconScales size={13} color="#3E8A63" /> },
-    { id: 'luc', label: 'Land Use Charge', status: 'clear', icon: <IconShield size={13} color="#3E8A63" /> },
-    { id: 'frz', label: 'Fraud zone alert', status: 'clear', icon: <IconAlert size={13} color="#3E8A63" /> },
+    { id: 'sat', label: 'Buildings & access', status: 'clear', icon: <IconSatellite size={13} color="#3E8A63" /> },
+    { id: 'gaz', label: 'Gazette acquisition', status: 'caution', icon: <IconScroll size={13} color="#C25B45" /> },
+    { id: 'fld', label: 'Flood & drainage', status: 'nodata', icon: <IconWater size={13} color="#6B6A5E" /> },
+    { id: 'lit', label: 'Court litigation', status: 'hand', icon: <IconScales size={13} color="#6B6A5E" /> },
+    { id: 'luc', label: 'Land Use Charge', status: 'hand', icon: <IconShield size={13} color="#6B6A5E" /> },
+    { id: 'frz', label: 'Fraud zone alert', status: 'nodata', icon: <IconAlert size={13} color="#6B6A5E" /> },
   ]
 
   useEffect(() => {
@@ -155,7 +155,7 @@ const VerificationMockup = () => {
           background: 'rgba(0,0,0,0.7)', borderRadius: 4,
           padding: '3px 8px',
           fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#fff', letterSpacing: '0.5px',
-        }}>6.5244°N · 3.3792°E · Z20</div>
+        }}>6.5244°N · 3.3792°E</div>
         {/* Scanning line */}
         <div style={{
           position: 'absolute', left: 0, right: 0,
@@ -170,17 +170,17 @@ const VerificationMockup = () => {
       <div style={{ padding: '12px 16px', borderBottom: '1px solid #EDE6D3', display: 'flex', alignItems: 'center', gap: 8 }}>
         <IconMapPin size={14} color="#0A1F19" />
         <span style={{ fontSize: 12, color: '#171B14', flex: 1, fontFamily: "'IBM Plex Sans',sans-serif" }}>Plot 14, Thomas Estate, Ajah, Lagos</span>
-        <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#6B6A5E', letterSpacing: '1px' }}>VERIFIED</span>
+        <span style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#6B6A5E', letterSpacing: '1px' }}>EXAMPLE</span>
       </div>
 
       {/* Checks list */}
       <div style={{ padding: '12px 16px' }}>
-        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#6B6A5E', letterSpacing: '1.5px', marginBottom: 10 }}>6-POINT VERIFICATION</div>
+        <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#6B6A5E', letterSpacing: '1.5px', marginBottom: 10 }}>6 CHECKS</div>
         {checks.map((c, i) => {
           const done = i < completedChecks.length
           const active = i === completedChecks.length && !isComplete
-          const statusColor = c.status === 'clear' ? '#3E8A63' : '#C25B45'
-          const statusBg = c.status === 'clear' ? '#E1EFE6' : '#F6E2DC'
+          const statusColor = c.status === 'clear' ? '#3E8A63' : c.status === 'caution' ? '#C25B45' : '#6B6A5E'
+          const statusBg = c.status === 'clear' ? '#E1EFE6' : c.status === 'caution' ? '#F6E2DC' : '#FAF7EE'
           return (
             <div key={c.id} style={{
               display: 'flex', alignItems: 'center', gap: 10,
@@ -206,7 +206,7 @@ const VerificationMockup = () => {
                   padding: '2px 7px', borderRadius: 3,
                   border: `1.5px solid ${statusColor}`, color: statusColor,
                   transform: 'rotate(-4deg)', display: 'inline-block', letterSpacing: '0.5px',
-                }}>{c.status === 'clear' ? 'CLEAR' : 'CAUTION'}</span>
+                }}>{{ clear: 'CLEAR', caution: 'CAUTION', nodata: 'NO DATA', hand: 'BY HAND' }[c.status]}</span>
               )}
             </div>
           )
@@ -218,7 +218,7 @@ const VerificationMockup = () => {
             borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8,
           }}>
             <IconCheck size={14} color="#7FBE9C" />
-            <span style={{ fontSize: 12, color: '#fff', fontWeight: 600, fontFamily: "'IBM Plex Sans',sans-serif" }}>Report ready · ₦5,000 to unseal</span>
+            <span style={{ fontSize: 12, color: '#fff', fontWeight: 600, fontFamily: "'IBM Plex Sans',sans-serif" }}>1 warning found · preview is free</span>
           </div>
         )}
       </div>
@@ -304,6 +304,7 @@ export default function Home() {
               <a key={l} href={h} className="nav-link" style={{ fontSize: 13 }}>{l}</a>
             ))}
           </div>
+          <a href="/documents" className="nav-link" style={{ fontSize: 13 }}>Check documents</a>
           <a href="/contact" className="nav-link" style={{ fontSize: 13 }}>Contact</a>
           <a href="/agent" style={{
             padding: '7px 16px',
@@ -352,7 +353,7 @@ export default function Home() {
               marginBottom: 24,
             }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#7FBE9C', animation: 'pulse 2s infinite', display: 'inline-block' }} />
-              AI-POWERED LAND VERIFICATION · LAGOS
+              LAND PRE-SCREENING · LAGOS
             </div>
 
             <h1 className="a2 hero-headline" style={{
@@ -372,7 +373,7 @@ export default function Home() {
               fontSize: 17, color: 'rgba(255,255,255,0.62)',
               lineHeight: 1.75, maxWidth: 440, marginBottom: 36,
             }}>
-              Six automated checks in under 2 minutes. Gazette acquisitions, satellite imagery, flood maps, court records, LUC status, and fraud zone alerts — before you commit a single naira.
+              Check a plot against the land records we hold, and let AI compare the survey plan, C of O and deed. You see what we found, and where we have no data.
             </p>
 
             <div className="a4" style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 40 }}>
@@ -384,8 +385,14 @@ export default function Home() {
                 boxShadow: '0 4px 14px rgba(199,166,92,0.25)',
                 transition: 'all .2s',
               }}>
-                Verify a land — free
+                Check a plot free
                 <IconArrow size={14} color="#fff" />
+              </a>
+              <a href="/documents" style={{
+                padding: '13px 24px', background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(199,166,92,0.5)',
+                borderRadius: 10, fontSize: 15, fontWeight: 600, color: '#fff',
+              }}>
+                Check land documents
               </a>
               <button onClick={() => setShowSample(true)} style={{
                 padding: '13px 24px',
@@ -405,9 +412,9 @@ export default function Home() {
               paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.08)',
             }}>
               {[
-                { n: '< 2 min', l: 'Verification time' },
-                { n: '6 checks', l: 'Data sources' },
-                { n: '₦5,000', l: 'Full report' },
+                { n: 'Free', l: 'Preview & document check' },
+                { n: '₦5,000', l: 'Instant Report' },
+                { n: '₦50,000', l: 'Verified Report' },
               ].map(s => (
                 <div key={s.n}>
                   <div style={{ fontFamily: "'Fraunces',serif", fontSize: 17, fontWeight: 800, color: '#C7A65C', lineHeight: 1.1 }}>{s.n}</div>
@@ -432,13 +439,13 @@ export default function Home() {
           flexWrap: 'wrap', gap: '1rem',
         }}>
           <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#6B6A5E', letterSpacing: '1px' }}>
-            TRUSTED BY DIASPORA BUYERS IN UK · US · CANADA · GERMANY
+            BUILT FOR BUYERS AT HOME AND ABROAD
           </div>
           <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
             {[
               ['Paystack secured', 'payments'],
-              ['Supabase PostGIS', 'database'],
-              ['GPT-4o Vision', 'AI analysis'],
+              ['OpenStreetMap', 'maps'],
+              ['OpenAI', 'document reading'],
               ['Resend', 'delivery'],
             ].map(([n, l]) => (
               <div key={n} style={{ textAlign: 'center' }}>
@@ -456,8 +463,8 @@ export default function Home() {
           <div style={{ marginBottom: 64 }}>
             <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#0F2B22', letterSpacing: '2px', marginBottom: 12 }}>HOW IT WORKS</div>
             <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: 'clamp(28px,3.5vw,42px)', fontWeight: 600, letterSpacing: '-0.8px', lineHeight: 1.15, maxWidth: 560 }}>
-              Three steps. Under two minutes.<br />
-              <span style={{ color: '#0F2B22' }}>No site visit required.</span>
+              Three steps.<br />
+              <span style={{ color: '#0F2B22' }}>Start from anywhere.</span>
             </h2>
           </div>
 
@@ -466,19 +473,19 @@ export default function Home() {
               {
                 n: '01',
                 title: 'Submit the location',
-                desc: 'Paste a Google Maps link, type an address, or enter GPS coordinates. Our AI agent extracts the coordinate automatically — any format works.',
+                desc: 'Paste a Google Maps link, type an address, or enter GPS coordinates. A link or coordinates point to the exact plot. An address points to the area.',
                 icon: <IconMapPin size={20} color="#0F2B22" />,
               },
               {
                 n: '02',
-                title: 'AI runs 6 checks',
-                desc: 'Satellite imagery, gazette records, flood maps, court cause lists, LUC status, and fraud zone alerts — all queried simultaneously against live Lagos State databases.',
+                title: 'We check our records',
+                desc: 'Four automated checks cover mapped buildings and water, acquisitions, flood zones and fraud alerts. Our records cover selected parts of Lagos, and we mark every gap.',
                 icon: <IconSatellite size={20} color="#0F2B22" />,
               },
               {
                 n: '03',
                 title: 'Receive your report',
-                desc: 'Get a CLEAR, CAUTION, or CRITICAL verdict with full evidence for each check. Unseal the 3-page PDF intelligence dossier for ₦5,000 and share with your lawyer.',
+                desc: 'The free preview shows how many warnings we found. Pay ₦5,000 for the findings, or ₦50,000 to add court and Land Use Charge checks done by hand.',
                 icon: <IconScroll size={20} color="#0F2B22" />,
               },
             ].map((s, i) => (
@@ -517,13 +524,13 @@ export default function Home() {
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 56, flexWrap: 'wrap', gap: 20 }}>
             <div>
-              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#C25B45', letterSpacing: '2px', marginBottom: 12 }}>6 RISKS WE DETECT</div>
+              <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#C25B45', letterSpacing: '2px', marginBottom: 12 }}>6 RISKS WE LOOK FOR</div>
               <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: 'clamp(26px,3vw,40px)', fontWeight: 600, letterSpacing: '-0.8px', lineHeight: 1.15 }}>
-                Every fraud pattern<br />in Lagos — checked.
+                The questions to settle<br />before you pay.
               </h2>
             </div>
             <p style={{ fontSize: 14, color: '#6B6A5E', maxWidth: 340, lineHeight: 1.75 }}>
-              Each check targets a real fraud pattern that has cost Lagos buyers millions. All six run simultaneously.
+              Four checks are automated. Court and Land Use Charge checks are done by hand in the Verified Report.
             </p>
           </div>
 
@@ -532,43 +539,43 @@ export default function Home() {
               {
                 n: '01', check: 'Gazette & acquisition',
                 risk: '"Government has already claimed this land"',
-                desc: "The most common Lagos fraud. Sellers market gazette-acquired land knowing buyers won't check. We query every Lagos State Gazette within 500m.",
+                desc: "Some sellers market land the government has already acquired. We compare your spot with the major acquisitions on our file.",
                 tag: 'CRITICAL', tagColor: '#C25B45', tagBg: '#F6E2DC',
                 icon: <IconScroll size={18} color="#C25B45" />,
               },
               {
                 n: '02', check: 'Fraud zone & Omo Onile',
                 risk: '"This land already has community disputes"',
-                desc: 'Active fraud zones and known community agitation areas. Buying here without knowing means you may face extortion after purchase.',
+                desc: 'We flag spots near the dispute and community levy hotspots on our file, so you can ask the right questions first.',
                 tag: 'HIGH RISK', tagColor: '#C25B45', tagBg: '#F6E2DC',
                 icon: <IconAlert size={18} color="#C25B45" />,
               },
               {
                 n: '03', check: 'Flood & drainage risk',
                 risk: '"This land floods every rainy season"',
-                desc: 'NIMET flood shapefiles and Lagos drainage master plan. Many cheap plots are seasonal floodplains disguised as dry land.',
+                desc: 'Land that looks dry in January can flood by June. We check satellite records of past water since 1984, plus the flood zones on our file.',
                 tag: 'GIS CHECK', tagColor: '#3E8A63', tagBg: '#E1EFE6',
                 icon: <IconWater size={18} color="#3E8A63" />,
               },
               {
                 n: '04', check: 'Court litigation',
                 risk: '"Someone is suing over this land right now"',
-                desc: 'Active disputes in Lagos State Judiciary cause lists. A court order can invalidate your purchase after you have paid.',
-                tag: 'LEGAL', tagColor: '#C25B45', tagBg: '#F6E2DC',
+                desc: "A court case can undo your purchase after you have paid. We search by the owner's name, by hand, in the Verified Report.",
+                tag: 'BY HAND', tagColor: '#C25B45', tagBg: '#F6E2DC',
                 icon: <IconScales size={18} color="#C25B45" />,
               },
               {
                 n: '05', check: 'Land Use Charge status',
                 risk: '"Outstanding debt is attached to this land"',
-                desc: 'Unpaid LUC transfers to the new buyer on purchase. A 4-year payment gap means you inherit a tax debt at acquisition.',
-                tag: 'LUC', tagColor: '#3E8A63', tagBg: '#E1EFE6',
+                desc: 'Unpaid Land Use Charge can follow the land to you. We check the status by hand in the Verified Report.',
+                tag: 'BY HAND', tagColor: '#3E8A63', tagBg: '#E1EFE6',
                 icon: <IconShield size={18} color="#3E8A63" />,
               },
               {
-                n: '06', check: 'Satellite imagery',
+                n: '06', check: 'Buildings, water & access',
                 risk: '"There is already a building on this plot"',
-                desc: "GPT-4o Vision analyses the exact parcel at zoom 20. We've caught sellers marketing occupied land with existing structures as empty plots.",
-                tag: 'AI VISION', tagColor: '#3D7996', tagBg: '#E2EEF3',
+                desc: "We check whether a building, water or road is mapped at the spot, and show it on a map so you can look for yourself.",
+                tag: 'MAP CHECK', tagColor: '#3D7996', tagBg: '#E2EEF3',
                 icon: <IconSatellite size={18} color="#3D7996" />,
               },
             ].map(c => (
@@ -618,10 +625,10 @@ export default function Home() {
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginBottom: 36 }}>
                 {[
-                  ['No site visit needed', 'Share a Google Maps link. We handle the rest.'],
-                  ['Works from any country', 'Run a full 6-check verification from London, Toronto, or Houston.'],
-                  ['Show your lawyer', 'Download the PDF dossier and share it as your starting point for due diligence.'],
-                  ['Know before the pressure starts', '₦5,000 buys you the facts before anyone can rush you.'],
+                  ['Start before you travel', 'Share a Google Maps link and see what we hold on that spot.'],
+                  ['Check the papers', 'Upload photos of the survey plan, C of O or deed and see what does not match.'],
+                  ['Show your lawyer', 'Save the report as a PDF and give your lawyer a head start.'],
+                  ['Know before the pressure starts', 'Have your questions ready before anyone can rush you.'],
                 ].map(([t, d]) => (
                   <div key={t} style={{ display: 'flex', gap: 12, alignItems: 'flex-start' }}>
                     <div style={{
@@ -653,10 +660,10 @@ export default function Home() {
             {/* Right: stats */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               {[
-                { stat: '< 2 min', label: 'Average report time', desc: 'From location submission to complete 6-check report.' },
-                { stat: '₦5,000', label: 'One-time cost', desc: 'No account, no subscription. Receipt and report emailed instantly.' },
-                { stat: '6 checks', label: 'Simultaneous data sources', desc: 'Satellite, gazette, flood, court, LUC, and fraud — all in parallel.' },
-                { stat: '100%', label: 'Remote — no site visit', desc: 'All you need is a location. Works from anywhere in the world.' },
+                { stat: 'Free', label: 'Preview and document check', desc: 'See how many warnings we found, and compare the land papers, before you pay.' },
+                { stat: '₦5,000', label: 'Instant Report', desc: 'The automated findings in full, on screen, by email and as a PDF.' },
+                { stat: '₦50,000', label: 'Verified Report', desc: 'Adds court and Land Use Charge checks done by hand in 24 to 48 hours.' },
+                { stat: 'Honest', label: 'We mark every gap', desc: 'Where we hold no record, the report says "No data". It never counts as a pass.' },
               ].map(s => (
                 <div key={s.stat} style={{
                   background: 'rgba(255,255,255,0.05)',
@@ -681,72 +688,36 @@ export default function Home() {
 
       {/* ── PRICING ──────────────────────────────────────── */}
       <section id="pricing" className="section-pad" style={{ padding: '100px 2rem', background: '#fff' }}>
-        <div style={{ maxWidth: 680, margin: '0 auto', textAlign: 'center' }}>
+        <div style={{ maxWidth: 1000, margin: '0 auto', textAlign: 'center' }}>
           <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#0F2B22', letterSpacing: '2px', marginBottom: 16 }}>PRICING</div>
           <h2 style={{ fontFamily: "'Fraunces',serif", fontSize: 'clamp(28px,3.5vw,42px)', fontWeight: 600, letterSpacing: '-0.8px', marginBottom: 14 }}>
-            ₦5,000 today.<br />Or millions lost tomorrow.
+            Start free.<br />Pay only for the findings.
           </h2>
           <p style={{ fontSize: 15, color: '#6B6A5E', lineHeight: 1.75, marginBottom: 56 }}>
-            The average Lagos land fraud loss is ₦8–₦50 million. A full LagosLandCheck report costs less than a taxi ride.
+            No account and no subscription. You pay once per plot.
           </p>
 
-          <div style={{
-            background: '#FAF7EE', border: '1px solid #DDD5C0',
-            borderRadius: 16, padding: '40px', textAlign: 'left',
-            boxShadow: '0 4px 24px rgba(0,0,0,0.04)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 32, flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: '#6B6A5E', letterSpacing: '1px', marginBottom: 6 }}>FULL INTELLIGENCE REPORT</div>
-                <div style={{ fontFamily: "'Fraunces',serif", fontSize: 36, fontWeight: 800, color: '#0F2B22', lineHeight: 1 }}>₦5,000</div>
-                <div style={{ fontSize: 13, color: '#6B6A5E', marginTop: 4 }}>One-time · No account · No subscription</div>
+          <div className="how-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 16, textAlign: 'left' }}>
+            {[
+              { name: 'Free preview', price: '₦0', feats: ['How many warnings we found', 'Which checks have data', 'The spot on a map', 'Document check, free for now'], cta: 'Start free', href: '/agent' },
+              { name: 'Instant Report', price: '₦5,000', feats: ['Every automated finding in full', 'What to ask next for each one', 'Emailed, with a PDF for your lawyer', 'Ready straight after payment'], cta: 'Check a plot', href: '/agent' },
+              { name: 'Verified Report', price: '₦50,000', feats: ['Everything in the Instant Report', 'Court search by owner name, by hand', 'Land Use Charge check, by hand', 'Added in 24 to 48 hours'], cta: 'Check a plot', href: '/agent' },
+            ].map(p => (
+              <div key={p.name} style={{ background: '#FAF7EE', border: '1px solid #DDD5C0', borderRadius: 12, padding: '28px 26px', display: 'flex', flexDirection: 'column' }}>
+                <h3 style={{ fontSize: 15, fontWeight: 700, color: '#171B14', marginBottom: 6 }}>{p.name}</h3>
+                <div style={{ fontFamily: "'Fraunces',serif", fontSize: 34, fontWeight: 700, color: '#0F2B22', lineHeight: 1.1, marginBottom: 18 }}>{p.price}</div>
+                <ul style={{ listStyle: 'none', flex: 1, marginBottom: 22 }}>
+                  {p.feats.map(f => (
+                    <li key={f} style={{ display: 'flex', gap: 9, alignItems: 'flex-start', fontSize: 14, color: '#171B14', lineHeight: 1.5, padding: '5px 0' }}>
+                      <span style={{ marginTop: 4, flexShrink: 0 }}><IconCheck size={11} color="#3E8A63" /></span>{f}
+                    </li>
+                  ))}
+                </ul>
+                <a href={p.href} style={{ textAlign: 'center', padding: '12px 0', borderRadius: 8, fontSize: 14, fontWeight: 700, background: '#0F2B22', color: '#fff' }}>{p.cta}</a>
               </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: '#6B6A5E', letterSpacing: '1px', marginBottom: 6 }}>FREE PREVIEW</div>
-                <div style={{ fontFamily: "'Fraunces',serif", fontSize: 20, fontWeight: 700, color: '#171B14' }}>₦0</div>
-                <div style={{ fontSize: 13, color: '#6B6A5E', marginTop: 4 }}>Risk verdict + summaries</div>
-              </div>
-            </div>
-
-            <div className="pricing-feats" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 24px', marginBottom: 28 }}>
-              {[
-                [true, 'Risk verdict (CLEAR / CAUTION / CRITICAL)'],
-                [true, '6 check results with status'],
-                [true, 'One-line summary per check'],
-                [false, 'Full evidence for every check'],
-                [false, 'Satellite image analysis'],
-                [false, 'Gazette distances and references'],
-                [false, 'Court case details if found'],
-                [false, 'PDF dossier for your lawyer'],
-              ].map(([free, feat], i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0' }}>
-                  <div style={{
-                    width: 16, height: 16, borderRadius: '50%', flexShrink: 0,
-                    background: free ? '#E1EFE6' : 'rgba(199,166,92,0.15)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <IconCheck size={9} color={free ? '#3E8A63' : '#C7A65C'} />
-                  </div>
-                  <span style={{ fontSize: 13, color: '#171B14', lineHeight: 1.4 }}>{feat as string}</span>
-                </div>
-              ))}
-            </div>
-
-            <a href="/agent" style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-              padding: '15px 0',
-              background: 'linear-gradient(135deg,#C7A65C,#A8863F)',
-              borderRadius: 10, fontSize: 15, fontWeight: 700, color: '#fff',
-              boxShadow: '0 4px 12px rgba(199,166,92,0.25)',
-            }}>
-              Start free · Unseal for ₦5,000
-              <IconArrow size={14} color="#fff" />
-            </a>
-
-            <p style={{ textAlign: 'center', fontSize: 12, color: '#6B6A5E', marginTop: 14, fontFamily: "'IBM Plex Mono',monospace" }}>
-              Secure via Paystack · Card · Bank transfer · USSD
-            </p>
+            ))}
           </div>
+          <p style={{ fontSize: 13, color: '#6B6A5E', marginTop: 18 }}>Payments go through Paystack by card, bank transfer or USSD.</p>
         </div>
       </section>
 
@@ -764,27 +735,23 @@ export default function Home() {
             {[
               {
                 icon: <IconScroll size={22} color="#C25B45" />,
-                title: 'You buy gazette-acquired land',
-                desc: "The government acquired the land for road expansion. The seller knew. The government demolishes your structure with no compensation.",
-                cost: 'Average loss: ₦8M–₦45M',
+                title: 'You buy acquired land',
+                desc: "The government had already acquired the land. You could lose both the plot and whatever you build on it.",
               },
               {
                 icon: <IconAlert size={22} color="#C25B45" />,
                 title: 'Omo Onile demand levies',
-                desc: 'Community members arrive after purchase demanding "community levies." When you refuse, construction is halted by force.',
-                cost: 'Average loss: ₦2M–₦15M',
+                desc: 'People arrive after you buy and demand levies. If you refuse, building work can be stopped.',
               },
               {
                 icon: <IconWater size={22} color="#C25B45" />,
                 title: 'You build on a floodplain',
-                desc: 'The land looked dry in January. By June, your foundation is underwater. A seasonal floodplain mapped by NIMET for years.',
-                cost: 'Average loss: ₦5M–₦20M',
+                desc: 'The land looked dry in January. By June, your foundation is underwater. ',
               },
               {
                 icon: <IconScales size={22} color="#C25B45" />,
                 title: 'Someone else already owns it',
                 desc: 'The seller showed the same C of O to 4 buyers. One gets the land. The other 3 get nothing.',
-                cost: 'Average loss: Full purchase price',
               },
             ].map(s => (
               <div key={s.title} style={{
@@ -799,7 +766,6 @@ export default function Home() {
                 }}>{s.icon}</div>
                 <h3 style={{ fontSize: 15, fontWeight: 700, color: '#171B14', marginBottom: 10, fontFamily: "'Fraunces',serif" }}>{s.title}</h3>
                 <p style={{ fontSize: 13, color: '#6B6A5E', lineHeight: 1.7, marginBottom: 14 }}>{s.desc}</p>
-                <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 11, color: '#C25B45', fontWeight: 700 }}>{s.cost}</div>
               </div>
             ))}
           </div>
@@ -812,10 +778,10 @@ export default function Home() {
           }}>
             <div>
               <h3 style={{ fontFamily: "'Fraunces',serif", fontSize: 22, color: '#fff', fontWeight: 600, marginBottom: 6 }}>
-                LagosLandCheck catches all of these — in 2 minutes.
+                Ask these questions before you pay.
               </h3>
               <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)' }}>
-                ₦5,000 for a full report. Compare that to what you stand to lose.
+                Start with a free preview or a free document check.
               </p>
             </div>
             <a href="/agent" style={{
@@ -836,10 +802,10 @@ export default function Home() {
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>
           <div className="trust-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 2 }}>
             {[
-              { icon: <IconShield size={18} color="#0F2B22" />, title: 'No documents stored', desc: 'No survey plans or personal documents are stored permanently. Your query is processed and deleted.' },
-              { icon: <IconScroll size={18} color="#0F2B22" />, title: 'Encrypted in transit', desc: 'All requests are encrypted. We never share your property search data with third parties.' },
+              { icon: <IconShield size={18} color="#0F2B22" />, title: 'Your documents are not saved', desc: 'Survey plans and deeds you upload are read by AI, shown to you, and not saved by us. Paid reports are kept so you can open them again.' },
+              { icon: <IconScroll size={18} color="#0F2B22" />, title: 'Encrypted in transit', desc: 'Requests are encrypted. We do not sell your data. Our privacy policy lists the services that help run the site.' },
               { icon: <IconScales size={18} color="#0F2B22" />, title: 'Pre-screening, not legal advice', desc: 'Our reports are intelligence tools. Always engage a licensed Lagos property lawyer for final due diligence.' },
-              { icon: <IconSatellite size={18} color="#0F2B22" />, title: 'Built for diaspora buyers', desc: 'Trusted by Nigerians in the UK, US, Canada, and Germany who cannot visit land before buying.' },
+              { icon: <IconSatellite size={18} color="#0F2B22" />, title: 'Built for diaspora buyers', desc: 'For Nigerians who cannot visit the land before deciding.' },
             ].map(t => (
               <div key={t.title} style={{
                 padding: '28px 28px',
@@ -872,7 +838,7 @@ export default function Home() {
             <em style={{ color: '#C7A65C' }}>Every single time.</em>
           </h2>
           <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)', lineHeight: 1.75, marginBottom: 36 }}>
-            Takes 2 minutes. Works from anywhere. No account needed to start.
+            Start from anywhere. No account needed.
           </p>
           <a href="/agent" style={{
             display: 'inline-flex', alignItems: 'center', gap: 10,
@@ -881,11 +847,11 @@ export default function Home() {
             borderRadius: 10, fontSize: 16, fontWeight: 700, color: '#fff',
             marginBottom: 24, boxShadow: '0 4px 16px rgba(199,166,92,0.25)',
           }}>
-            Check a land now — free
+            Check a plot free
             <IconArrow size={16} color="#fff" />
           </a>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            {['No account needed', 'Works from abroad', 'Results in 2 minutes'].map(t => (
+            {['No account needed', 'Works from abroad', 'Free to start'].map(t => (
               <div key={t} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'rgba(255,255,255,0.35)' }}>
                 <IconCheck size={12} color="#7FBE9C" />{t}
               </div>
@@ -901,12 +867,12 @@ export default function Home() {
             <div>
               <div style={{ marginBottom: 14 }}><Logo variant="dark" /></div>
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.3)', lineHeight: 1.7, maxWidth: 280, fontFamily: "'IBM Plex Sans',sans-serif" }}>
-                AI-powered land pre-screening intelligence for Lagos, Nigeria. Protecting buyers from fraud since 2026.
+                Land pre-screening for Lagos, Nigeria.
               </p>
             </div>
             <div>
               <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 10, color: 'rgba(255,255,255,0.2)', letterSpacing: '1px', marginBottom: 14 }}>PRODUCT</div>
-              {[['How it works', '#how-it-works'], ['Run a check', '/agent'], ['Pricing', '#pricing']].map(([l, h]) => (
+              {[['How it works', '#how-it-works'], ['Run a check', '/agent'], ['Check documents', '/documents'], ['Pricing', '#pricing']].map(([l, h]) => (
                 <a key={l} href={h} style={{ display: 'block', fontSize: 13, color: 'rgba(255,255,255,0.4)', marginBottom: 9, textDecoration: 'none' }}>{l}</a>
               ))}
             </div>
@@ -955,15 +921,15 @@ export default function Home() {
               <div style={{ background: '#F6E2DC', border: '1px solid #E0AA9B', borderRadius: 10, padding: '14px 18px', marginBottom: 16 }}>
                 <div style={{ fontFamily: "'IBM Plex Mono',monospace", fontSize: 9, color: '#C25B45', letterSpacing: '1px', marginBottom: 5 }}>OVERALL VERDICT</div>
                 <div style={{ fontFamily: "'Fraunces',serif", fontSize: 20, color: '#C25B45', fontWeight: 600 }}>Proceed with Caution</div>
-                <div style={{ fontSize: 12, color: '#C25B45', marginTop: 4, opacity: 0.8 }}>2 of 6 checks raised concerns</div>
+                <div style={{ fontSize: 12, color: '#C25B45', marginTop: 4, opacity: 0.8 }}>Example only. 2 checks raised a warning.</div>
               </div>
               {[
-                { name: 'Satellite imagery', status: 'caution', summary: 'Building detected — residential structure visible. This is NOT vacant land.', c: '#C25B45', bg: '#F6E2DC', t: '#C25B45', icon: <IconSatellite size={13} color="#C25B45" /> },
-                { name: 'Gazette acquisition', status: 'caution', summary: 'Gazette Vol. 43 No. 17 (2019) records acquisition 380m from coordinate.', c: '#C25B45', bg: '#F6E2DC', t: '#C25B45', icon: <IconScroll size={13} color="#C25B45" /> },
-                { name: 'Flood & drainage risk', status: 'clear', summary: 'Low flood risk zone. No primary drainage channel within 30m.', c: '#3E8A63', bg: '#E1EFE6', t: '#3E8A63', icon: <IconWater size={13} color="#3E8A63" /> },
-                { name: 'Court litigation', status: 'clear', summary: 'No active cases in published Lagos Judiciary cause lists.', c: '#3E8A63', bg: '#E1EFE6', t: '#3E8A63', icon: <IconScales size={13} color="#3E8A63" /> },
-                { name: 'Land Use Charge', status: 'clear', summary: 'LUC payments current. Last payment 2025.', c: '#3E8A63', bg: '#E1EFE6', t: '#3E8A63', icon: <IconShield size={13} color="#3E8A63" /> },
-                { name: 'Fraud zone & Omo Onile', status: 'clear', summary: 'No active fraud flags within 500m.', c: '#3E8A63', bg: '#E1EFE6', t: '#3E8A63', icon: <IconAlert size={13} color="#3E8A63" /> },
+                { name: 'Buildings, water & access', status: 'caution', summary: 'A building is already mapped on this exact point.', c: '#C25B45', bg: '#F6E2DC', t: '#C25B45', icon: <IconSatellite size={13} color="#C25B45" /> },
+                { name: 'Gazette acquisition', status: 'caution', summary: 'This spot falls inside an acquisition area on our file.', c: '#C25B45', bg: '#F6E2DC', t: '#C25B45', icon: <IconScroll size={13} color="#C25B45" /> },
+                { name: 'Flood & drainage risk', status: 'no data', summary: 'We hold no flood record for this spot.', c: '#6B6A5E', bg: '#FAF7EE', t: '#6B6A5E', icon: <IconWater size={13} color="#6B6A5E" /> },
+                { name: 'Court litigation', status: 'by hand', summary: 'Included in the Verified Report.', c: '#6B6A5E', bg: '#FAF7EE', t: '#6B6A5E', icon: <IconScales size={13} color="#6B6A5E" /> },
+                { name: 'Land Use Charge', status: 'by hand', summary: 'Included in the Verified Report.', c: '#6B6A5E', bg: '#FAF7EE', t: '#6B6A5E', icon: <IconShield size={13} color="#6B6A5E" /> },
+                { name: 'Fraud zone & Omo Onile', status: 'no data', summary: 'We hold no dispute or fraud alert for this spot.', c: '#6B6A5E', bg: '#FAF7EE', t: '#6B6A5E', icon: <IconAlert size={13} color="#6B6A5E" /> },
               ].map(c => (
                 <div key={c.name} style={{ display: 'flex', gap: 10, padding: '10px 0', borderBottom: '.5px solid #EDE6D3', alignItems: 'flex-start' }}>
                   <div style={{ width: 28, height: 28, borderRadius: 6, background: c.bg, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>{c.icon}</div>
@@ -977,7 +943,7 @@ export default function Home() {
                 </div>
               ))}
               <div style={{ marginTop: 16, padding: '14px', background: 'rgba(199,166,92,0.06)', borderRadius: 10, border: '1px solid rgba(199,166,92,0.2)', textAlign: 'center' }}>
-                <p style={{ fontSize: 13, color: '#171B14', marginBottom: 6 }}>Full details, evidence, and PDF dossier</p>
+                <p style={{ fontSize: 13, color: '#171B14', marginBottom: 6 }}>Findings in full, plus a PDF</p>
                 <div style={{ fontFamily: "'Fraunces',serif", fontSize: 22, fontWeight: 800, color: '#0F2B22', marginBottom: 4 }}>₦5,000</div>
                 <p style={{ fontSize: 11, color: '#6B6A5E', fontFamily: "'IBM Plex Mono',monospace" }}>One-time · Secure via Paystack</p>
               </div>

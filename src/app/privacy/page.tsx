@@ -14,7 +14,7 @@ This Privacy Policy explains:
 • Who we share it with
 • Your rights under the Nigerian Data Protection Regulation (NDPR), the Nigerian Data Protection Act 2023, and (where applicable) the EU/UK GDPR for our diaspora users
 
-This policy applies to data collected through lagoslandcheck.com and any associated emails or PDF deliveries. It does not apply to third-party services we link to (Paystack, Google Maps, etc.) — those have their own privacy policies.
+This policy applies to data collected through lagoslandcheck.com and any associated emails or PDF deliveries. It does not apply to third-party services we link to (Paystack, OpenStreetMap, Google Maps, etc.) — those have their own privacy policies.
 
 For questions about this policy or to exercise any of your rights, contact support@lagoslandcheck.com.`,
   },
@@ -27,15 +27,19 @@ For questions about this policy or to exercise any of your rights, contact suppo
 
 (b) Name — when you fill out the contact form. Used to address you personally in replies.
 
-(c) Coordinates and addresses you submit — to run the six verification checks. We retain these for analytics, fraud detection, and to allow you to re-download past reports.
+(c) Coordinates and addresses you submit — to run the checks. We retain these for analytics, fraud detection, and to allow you to re-download past reports.
 
-(d) Payment metadata — Paystack handles all card processing. We receive only: payment reference, success/failure status, transaction amount, and timestamp. We DO NOT receive or store your card number, CVV, PIN, or full bank details.
+(d) Documents you upload for the document check — survey plans, certificates, deeds and receipts, and the names in them. We send them to OpenAI to be read, show you the result, and do not save the files or the result. Only upload documents you have a right to use.
 
-(e) Email engagement data — when we send you an email via Resend, Resend tracks delivery status (delivered, opened, clicked, bounced). We use this to detect deliverability issues.
+(e) Owner or seller name — if you give it for a Verified Report, because court searches are done by name.
 
-(f) Server logs — IP address, browser type, pages visited, timestamps. Retained for 30 days for security and debugging.
+(f) Payment metadata — Paystack handles all card processing. We receive only: payment reference, success/failure status, transaction amount, and timestamp. We DO NOT receive or store your card number, CVV, PIN, or full bank details.
 
-(g) Cookies — we use only essential cookies (session management, payment flow). We do NOT use advertising trackers, retargeting pixels, or behavioural analytics cookies. We do not currently use Google Analytics.
+(g) Email engagement data — when we send you an email via Resend, Resend tracks delivery status (delivered, opened, clicked, bounced). We use this to detect deliverability issues.
+
+(h) Server logs — IP address, browser type, pages visited, timestamps. Retained for 30 days for security and debugging. We also keep a scrambled form of your IP address for a short time to limit abuse.
+
+(i) Cookies — we use only essential cookies (session management, payment flow). We do NOT use advertising trackers, retargeting pixels, or behavioural analytics cookies. We do not currently use Google Analytics.
 
 We do NOT collect:
 • Biometric data
@@ -49,7 +53,7 @@ We do NOT collect:
     title: 'How we use your data',
     body: `We use your data only for these specific purposes:
 
-(a) Service delivery — running the six checks, generating the report, emailing it to you, providing access to re-download.
+(a) Service delivery — running the checks, generating the report, emailing it to you, providing access to re-download.
 
 (b) Support — responding to your contact form submissions and email enquiries.
 
@@ -78,9 +82,9 @@ We do NOT:
 
 (c) Supabase (supabase.com) — stores coordinates, report references, and check results. Hosted in EU (Frankfurt) data centres. Subject to Supabase's Privacy Policy.
 
-(d) Google Cloud (google.com) — provides Google Maps Static API for satellite imagery. Subject to Google's Privacy Policy.
+(d) OpenStreetMap services (openstreetmap.org, overpass-api.de, overpass.private.coffee) — find addresses, supply map data and show the map. They receive the address or coordinates you submit and, when a map is shown, your IP address. Where a satellite picture is shown, it comes from Mapbox (mapbox.com), which receives the same. Flood history tiles are downloaded from Google's public storage by our server, which does not pass on your details.
 
-(e) OpenAI (openai.com) — performs AI satellite image analysis (GPT-4o). Images and coordinates sent to OpenAI are subject to OpenAI's API data policy, which states API data is not used for model training.
+(e) OpenAI (openai.com) — reads documents you upload for the document check, works out places from longer messages, and answers questions you ask the assistant. These are subject to OpenAI's API data policy, which allows short-term retention for abuse monitoring. We ask OpenAI not to store the results for us.
 
 (f) Vercel (vercel.com) — hosts the website. Subject to Vercel's Privacy Policy.
 
@@ -103,7 +107,11 @@ We do NOT share data with:
 
 (c) Contact form submissions — retained for 24 months to enable continuity of support conversations, then deleted.
 
-(d) Payment metadata — retained for 7 years as required by Nigerian tax and financial regulations.
+(d) Documents you upload for the document check — survey plans, certificates, deeds and receipts, and the names in them. We send them to OpenAI to be read, show you the result, and do not save the files or the result. Only upload documents you have a right to use.
+
+(e) Owner or seller name — if you give it for a Verified Report, because court searches are done by name.
+
+(f) Payment metadata — retained for 7 years as required by Nigerian tax and financial regulations.
 
 (e) Server logs — automatically deleted after 30 days.
 
@@ -173,7 +181,7 @@ To report a security concern, email support@lagoslandcheck.com with "SECURITY" i
 • Nigeria (our base of operations)
 • Frankfurt, Germany (Supabase database hosting, Resend EU region)
 • Ireland (Resend processing region for some flows)
-• United States (OpenAI API, Vercel hosting, Google Cloud)
+• United States (OpenAI API, Vercel hosting)
 
 Where we transfer data internationally, we rely on:
 • Standard Contractual Clauses with EU vendors

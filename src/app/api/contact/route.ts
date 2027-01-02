@@ -2,6 +2,7 @@ export const maxDuration = 30
 
 import { NextRequest, NextResponse } from 'next/server'
 import { sendContactForm, sendContactAck } from '@/lib/email'
+import { limit } from '@/lib/rate-limit'
 
 const VALID_TOPICS = [
   'Refund request',
@@ -14,6 +15,8 @@ const VALID_TOPICS = [
 ]
 
 export async function POST(req: NextRequest) {
+  const blocked = await limit(req, 'contact', 5, 3600)
+  if (blocked) return blocked
   try {
     const { name, email, topic, message, _hp } = await req.json()
 

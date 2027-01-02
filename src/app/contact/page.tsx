@@ -17,27 +17,27 @@ const TOPICS = [
 const FAQS = [
   {
     q: 'I paid but did not receive my report email — what should I do?',
-    a: 'Check your spam folder first (especially Gmail Promotions tab). Reports are sent within 30 seconds of payment confirmation from support@lagoslandcheck.com. If after 10 minutes you still cannot find it, email us with your Paystack reference (starts with "llc_") and we will resend immediately. The report link in the email is permanent — you can re-download the PDF anytime by clicking it.',
+    a: 'Check your spam folder first (especially Gmail Promotions tab). Reports are normally sent within a few minutes of payment from support@lagoslandcheck.com. If after 10 minutes you still cannot find it, email us with your Paystack reference (starts with "llc_") and we will resend immediately. The report link in the email is permanent — you can open the report again anytime.',
   },
   {
-    q: 'The satellite check says "building detected" but the seller told me it is vacant land — who is right?',
-    a: 'Trust the satellite. Our AI analyses high-resolution Google Earth imagery (zoom level 20, current within weeks) and identifies physical structures with high accuracy. If the seller is claiming vacant land but the satellite shows a building, this is a major red flag — either the seller is misrepresenting the parcel, you are looking at the wrong coordinates, or there is a boundary dispute. Do not pay any deposit until you physically visit the site with a surveyor.',
+    q: 'The report says a building is mapped there but the seller says the land is empty. Who is right?',
+    a: 'Check the pin first, because a small error in the coordinates can land on the plot next door. If the pin is right, ask the seller to explain, and visit with a surveyor before you pay anything. Map data can also be out of date, so a building may have been removed.',
   },
   {
-    q: 'Can I get a refund if the report shows everything as CLEAR but I find out later the land has problems?',
-    a: 'Our six checks are pre-screening intelligence, not a guarantee of clean title. They cover public databases (gazettes, court records, LUC, fraud zones) and satellite analysis — but they do not replace a physical Land Registry title search by a licensed lawyer. The report disclaimer makes this clear. We only issue refunds when our checks fail to return real data (rare). See our refund policy for full terms.',
+    q: 'What does "No data" mean?',
+    a: 'It means we hold no record for that spot. It does not mean the land is safe. Our acquisition, flood and fraud records cover selected parts of Lagos only. Ask a lawyer for a Land Registry search and a surveyor to chart the plan.',
   },
   {
-    q: 'How accurate is the gazette and government acquisition check?',
-    a: 'Our gazette database covers Lagos State Gazette publications and major government acquisition records within a 500-metre radius of your coordinate. Records are updated regularly but may not reflect very recent ungazetted acquisitions. A CLEAR result means no records match — it does NOT mean none exist. Always have a lawyer conduct a formal Land Registry search before any transaction.',
+    q: 'Can I get a refund if I find a problem later that the report did not show?',
+    a: 'Our reports are pre-screening, not a guarantee of title, so we do not refund for that. We do refund when none of the automated checks returned a result, and for duplicate charges. The refund policy has the full terms.',
   },
   {
-    q: 'Why is my Land Use Charge check showing CAUTION even on legitimate land?',
-    a: 'Most Lagos plots do not have LUC records in our database yet. A CAUTION result on LUC simply means "no record found, request clearance from the seller." It is not an accusation of fraud — it is a prompt to verify directly with LUC office or via landusecharge.lagosstate.gov.ng before completing your purchase.',
+    q: 'Can the document check tell me if a C of O is fake?',
+    a: 'No. It reads your papers and shows where names, sizes, plan numbers or boundary figures do not agree. Only the Lagos Land Registry can confirm that a C of O is genuine.',
   },
   {
     q: 'Do you verify land outside Lagos State?',
-    a: 'Not currently. Our databases (Lagos State Gazette, LASIMRA flood maps, LASEPA fraud zones) are Lagos-specific. We plan to expand to Ogun, Abuja and Port Harcourt — join the waitlist by emailing us with your target location.',
+    a: 'Not currently. Our records are for Lagos only. We plan to expand to Ogun, Abuja and Port Harcourt — join the waitlist by emailing us with your target location.',
   },
 ]
 

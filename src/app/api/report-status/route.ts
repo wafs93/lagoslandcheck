@@ -2,6 +2,7 @@ export const maxDuration = 30
 
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase'
+import { limit } from '@/lib/rate-limit'
 
 type RequestTier = 'instant' | 'verified'
 type ManualStatus = 'not_required' | 'pending' | 'completed'
@@ -11,6 +12,8 @@ function normalizeCoord(value: number): number {
 }
 
 export async function GET(req: NextRequest) {
+  const blocked = await limit(req, 'status', 60, 600)
+  if (blocked) return blocked
   try {
     const paymentRef = req.nextUrl.searchParams.get('paymentRef')?.trim() || ''
     const latParam = req.nextUrl.searchParams.get('lat')?.trim() || ''
