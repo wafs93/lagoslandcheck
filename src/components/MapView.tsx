@@ -1,7 +1,8 @@
 'use client'
 
 import { useState } from 'react'
-import { satelliteImageUrl, satelliteLink, streetMapUrl } from '@/lib/map'
+import StreetMap from './StreetMap'
+import { satelliteImageUrl, satelliteLink } from '@/lib/map'
 import { fontMono, theme } from '@/lib/theme'
 
 export default function MapView({ lat, lng }: { lat: number; lng: number }) {
@@ -27,7 +28,7 @@ export default function MapView({ lat, lng }: { lat: number; lng: number }) {
       </div>
       {active === 'satellite'
         ? <img src={satellite} alt={`Satellite view of ${lat.toFixed(5)}, ${lng.toFixed(5)}`} onError={() => setFailed(true)} style={{ width: '100%', height: 300, objectFit: 'cover', display: 'block' }} />
-        : <iframe src={streetMapUrl(lat, lng)} title={`Map of ${lat.toFixed(5)}, ${lng.toFixed(5)}`} loading="lazy" style={{ width: '100%', height: 300, border: 0, display: 'block' }} />}
+        : <StreetMap lat={lat} lng={lng} />}
     </div>
   )
 }
