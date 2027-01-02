@@ -19,9 +19,16 @@ export async function POST(req: NextRequest) {
   const raw = await req.text()
   if (!validSignature(raw, req.headers.get('x-hub-signature-256'), c.appSecret)) return NextResponse.json({ error: 'Bad signature' }, { status: 401 })
   try {
-    const body = JSON.parse(raw) as { entry?: { changes?: { value?: { metadata?: { phone_number_id?: string }; messages?: WaMessage[] } }[] }[] }
-    const messages = (body.entry || []).flatMap(e => e.changes || []).map(x => x.value)
-      .filter(v => v?.metadata?.phone_number_id === c.phoneId).flatMap(v => v?.messages || [])
+    const body = JSON.parse(raw) as { entry?: { changes?: { value?: { metadata?: { phone_number_id?: string }; messages?: WaMessage[]; statuses?: { status?: string; errors?: { code?: number; title?: string }[] }[] } }[] }[] }
+    const values = (body.entry || []).flatMap(e => e.changes || []).map(x => x.value)
+    const mine = values.filter(v => v?.metadata?.phone_number_id === c.phoneId)
+    const messages = mine.flatMap(v => v?.messages || [])
+    if (mine.length < values.length) console.warn('[WHATSAPP_OTHER_NUMBER]')
+    // Meta can accept a reply and still fail to deliver it. It only says so here.
+    for (const s of mine.flatMap(v => v?.statuses || [])) {
+      if (s.status === 'failed') console.error('[WHATSAPP_NOT_DELIVERED]', s.errors?.[0]?.code, s.errors?.[0]?.title)
+      else console.log('[WHATSAPP_STATUS]', s.status)
+    }
     // Answer Meta at once, then do the work, or it sends everything again.
     if (messages.length) after(() => Promise.all(messages.map(handleMessage)))
   } catch (err) {

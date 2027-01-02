@@ -119,6 +119,11 @@ function documentReply(r: DocumentResult): string {
   ].filter(Boolean).join('\n\n')
 }
 
+/** "Hello", "Helloo", "Hi there", "Good morning sir" and the like get the menu. */
+export function isGreeting(t: string): boolean {
+  return /^(hi+|hel+o+|hallo|hey+|yo|test(ing)?|good (morning|afternoon|evening|day)|how far|start|help|menu)([\s,!.?👋🙏]+(there|again|sir|ma|boss|bro|claude|lagos ?land ?check|please|hi+|hel+o+|good (morning|afternoon|evening)))*[\s,!.?👋🙏]*$/iu.test(t)
+}
+
 /** A question gets an answer. Anything else is treated as a place. */
 function isQuestion(t: string): boolean {
   return !/https?:|\d+\.\d{3,}/.test(t) && (/\?\s*$/.test(t) || /^(what|how|why|when|who|which|is|are|can|could|should|do|does|will|abeg|please explain|explain)\b/i.test(t))
@@ -141,7 +146,7 @@ async function replyTo(m: WaMessage): Promise<string> {
     return r.documents.length ? documentReply(r) : 'I could not find a land document in that. Please send a flat, well lit photo of the whole page.'
   }
   const text = m.text?.body.trim().slice(0, 1500) || ''
-  if (!text || /^(hi|hello|hey|good (morning|afternoon|evening)|start|help|menu)\b[\s!.]*$/i.test(text)) return HELP
+  if (!text || isGreeting(text)) return HELP
   if (isQuestion(text)) return `${await answerQuestion(text, '')}\n\n${DISCLAIMER}`
   const found = await previewFromText(text)
   return found.ok ? previewReply(found.preview) : `${found.error}\n\nYou can also send a WhatsApp location pin.`
