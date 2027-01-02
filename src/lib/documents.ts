@@ -192,6 +192,15 @@ export function compare(docs: Doc[], sellerName: string): DocumentResult {
   }
 }
 
+/** Trusts the file's own bytes, not its name. */
+export function sniff(b: Buffer): string | null {
+  if (b.subarray(0, 4).toString('latin1') === '%PDF') return 'application/pdf'
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg'
+  if (b.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') return 'image/png'
+  if (b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp'
+  return null
+}
+
 export interface Upload { name: string; mime: string; base64: string }
 
 export async function readDocuments(files: Upload[], sellerName: string): Promise<DocumentResult> {

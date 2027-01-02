@@ -86,7 +86,9 @@ We do NOT:
 
 (e) OpenAI (openai.com) — reads documents you upload for the document check, works out places from longer messages, and answers questions you ask the assistant. These are subject to OpenAI's API data policy, which allows short-term retention for abuse monitoring. We ask OpenAI not to store the results for us.
 
-(f) Vercel (vercel.com) — hosts the website. Subject to Vercel's Privacy Policy.
+(f) WhatsApp (Meta) — if you message us on WhatsApp, Meta carries the messages under its own privacy policy. We use your number only to reply, and do not save your messages or files.
+
+(g) Vercel (vercel.com) — hosts the website. Subject to Vercel's Privacy Policy.
 
 We have selected these providers in part because they are GDPR / NDPR compliant.
 

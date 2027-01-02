@@ -18,10 +18,11 @@ function hitMemory(key: string, windowSeconds: number): number {
   return ++cur.n
 }
 
-/** Returns a 429 response when the visitor is over the limit, otherwise null. */
-export async function limit(req: NextRequest, name: string, max: number, windowSeconds: number): Promise<NextResponse | null> {
-  const ip = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown'
-  const key = `${name}:${createHash('sha256').update(`${ip}:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`).digest('hex').slice(0, 24)}`
+const scramble = (s: string) => createHash('sha256').update(`${s}:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}`).digest('hex').slice(0, 24)
+
+/** Counts one use by `who` and returns the total in the window. */
+export async function countHit(name: string, who: string, windowSeconds: number): Promise<number> {
+  const key = `${name}:${scramble(who)}`
   let count = hitMemory(key, windowSeconds)
   if (Date.now() > skipDbUntil) {
     try {
@@ -30,7 +31,13 @@ export async function limit(req: NextRequest, name: string, max: number, windowS
       else count = Math.max(count, data)
     } catch { skipDbUntil = Date.now() + 10 * 60 * 1000 }
   }
-  if (count <= max) return null
+  return count
+}
+
+/** Returns a 429 response when the visitor is over the limit, otherwise null. */
+export async function limit(req: NextRequest, name: string, max: number, windowSeconds: number): Promise<NextResponse | null> {
+  const ip = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown'
+  if (await countHit(name, ip, windowSeconds) <= max) return null
   return NextResponse.json(
     { error: 'You have reached the limit for now. Please try again later.' },
     { status: 429, headers: { 'Retry-After': String(windowSeconds) } },

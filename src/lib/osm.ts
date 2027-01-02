@@ -7,7 +7,8 @@ import { LatLng, isLagos } from './geo'
 
 const UA = 'LagosLandCheck/2.0 (https://lagoslandcheck.com; support@lagoslandcheck.com)'
 
-export interface GeocodeHit extends LatLng { formatted: string; exact: boolean }
+// An address only ever gets close, so callers treat every hit as approximate.
+export interface GeocodeHit extends LatLng { formatted: string }
 
 const cache = new Map<string, GeocodeHit | null>()
 let lastCall = 0
@@ -37,8 +38,7 @@ export async function geocode(address: string): Promise<GeocodeHit | null> {
   for (let i = 0; i < parts.length && tries.length < 4; i++) tries.push([...parts.slice(i), 'Lagos'].join(', '))
   let hit: GeocodeHit | null = null
   for (let i = 0; i < tries.length && !hit; i++) {
-    const found = await search(tries[i])
-    if (found) hit = { ...found, exact: i === 0 && /\d/.test(parts[0]) }
+    hit = await search(tries[i])
   }
   if (cache.size > 500) cache.clear()
   cache.set(key, hit)
