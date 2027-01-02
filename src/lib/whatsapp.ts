@@ -38,6 +38,23 @@ export function validSignature(raw: string, header: string | null, appSecret: st
   return given.length === expected.length && timingSafeEqual(given, expected)
 }
 
+/**
+ * Links a WhatsApp account to this app. Without it Meta accepts messages but
+ * never passes them on. Safe to repeat, and it only works for accounts our own
+ * token already manages.
+ */
+export async function linkAccount(accountId: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch(`${GRAPH}/${accountId}/subscribed_apps`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${config()!.token}` },
+    signal: AbortSignal.timeout(10000),
+  })
+  const json = (await res.json().catch(() => null)) as { success?: boolean; error?: { message?: string; code?: number } } | null
+  if (res.ok && json?.success) return { ok: true }
+  console.error('[WHATSAPP_LINK_FAIL]', res.status, json?.error?.code, json?.error?.message)
+  return { ok: false, error: `Meta refused (${res.status}, code ${json?.error?.code ?? 'none'})` }
+}
+
 async function send(to: string, body: string): Promise<void> {
   const c = config()!
   const res = await fetch(`${GRAPH}/${c.phoneId}/messages`, {
